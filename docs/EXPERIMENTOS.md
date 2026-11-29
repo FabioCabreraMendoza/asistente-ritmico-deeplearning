@@ -88,6 +88,37 @@ asistente los lee de la partitura y se ajusta a ese ritmo. Por eso se invierte l
 - **Alcance:** PianoVAM no tiene partitura ni metrónomo, así que con datos reales sigue el modo
   `desde_tocado`. E00 quedó fijado a ese modo en su YAML para poder repetirlo igual.
 
+**D6. `metadata.json` de PianoVAM verificado** (29 de noviembre de 2026, `scripts/inspeccionar_metadata.py`):
+
+- **Estructura:** un dict `{"0": {...}, ..., "106": {...}}`. El nombre de cada grabación está en
+  `record_time` (formato `YYYY-MM-DD_HH-MM-SS` en las 107).
+- **Splits** (campo `split`): train 53, valid 9, test 9, ext-train 28, special(blurry) 7, special(4hands) 1.
+- **Nivel** (`P1_skill`): Advanced 70, Intermediate 27, Beginner 10. **Edad** (`P1_age`): 20-29 o 30-39.
+  No hay niños.
+- **Los principiantes no sirven para validar:** de las 10 grabaciones Beginner, 8 están en ext-train,
+  1 en test y 1 en blurry; ninguna en train ni en valid. Para usarlas habría que entrenar con ext-train.
+- **Esquinas del teclado:** vienen como texto `"x, y"` en `Point_LT/RT/RB/LB` (sup-izq, sup-der, inf-der,
+  inf-izq) y están en las 107 grabaciones. **Error encontrado:** el notebook pasaba ese texto sin
+  convertir a `cv2.getPerspectiveTransform`, así que el modo `pianovam` habría fallado. Ya está corregido.
+- **Descarga desde este entorno:** hizo falta `HF_HUB_DISABLE_XET=1` y permitir `huggingface.co`,
+  `cas-bridge.xethub.hf.co` y `us.aws.cdn.hf.co`. En Colab no hace falta nada de esto.
+
+**D7. Perfil `pianovam` para los detectores simulados.** Con notas reales del MIDI de PianoVAM, el perfil
+adulto (calibrado con ejercicios lentos) daba un F1 de video de 0.820, cuando V2N logra 0.909 justamente
+en PianoVAM. Las notas reales son mucho más cortas (mediana de 0.06 a 0.18 s, es decir, 2 a 4 pasos) y en
+ellas los bordes pesan más. Se recalibró sobre 8 grabaciones reales de 180 s (`python
+scripts/calibrar_detectores.py --pianovam`):
+
+| Perfil | F1 frame video | F1 onset audio |
+|---|---|---|
+| adulto | 0.820 | 0.977 |
+| **pianovam** | **0.905** | **0.970** |
+| *referencia* | *0.909* | *0.967* |
+
+**Cambio de dominio visible en los datos:** los adultos de PianoVAM tocan de 3.5 a 12 notas por segundo,
+con notas muy cortas y un rango de casi todo el teclado. Los ejercicios de clase son lentos y con notas
+largas. Un posprocesado que sirve en un dominio (mínimo de 3 pasos) puede ser dañino en el otro (E09).
+
 ## Resultados
 
 Todos los resultados de esta sección son con **datos sintéticos** (detector calibrado), en el conjunto
@@ -159,6 +190,7 @@ cada barrido). Línea base que hay que superar: regla_post3.
 | E06 | Robustez al desfase audio/video | listo para correr |
 | E07 | Curva de aprendizaje (cuántas grabaciones) y detector simple vs calibrado | listo para correr |
 | E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | listo para correr |
+| E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | listo para correr |
 
 ## Limitaciones (para el informe)
 

@@ -89,8 +89,8 @@ La partitura es simbólica y ya es una señal limpia: la opción por defecto es 
 ## 7. Datos: PianoVAM
 
 - Hugging Face: `PianoVAM/PianoVAM_v1`. 107 grabaciones, video 1080p 60 fps, audio WAV 44.1 kHz, MIDI, TSV (`onset, key_offset, frame_offset, note, velocity`), Handskeleton (MediaPipe), Fingering. ~45 GB. **Licencia CC BY-NC 4.0** (no comercial).
-- Carpetas: `Audio/`, `Video/`, `MIDI/`, `TSV/`, `Handskeleton/`, `Fingering/`, `Fingering_GT/`, `metadata.json`. El nombre de grabación parece ser `YYYY-MM-DD_HH-MM-SS` (no confirmado como regla).
-- `metadata.json` define los splits: `train`, `valid`, `test`, `ext-train`, `special(blurry)`, `special(4hands)`. **No se verificó su estructura interna** (nombres de campo, esquinas del teclado).
+- Carpetas: `Audio/`, `Video/`, `MIDI/`, `TSV/`, `Handskeleton/`, `Fingering/`, `Fingering_GT/`, `metadata.json`. El nombre de grabación es `YYYY-MM-DD_HH-MM-SS` (confirmado en las 107).
+- `metadata.json` define los splits: train 53, valid 9, test 9, ext-train 28, special(blurry) 7, special(4hands) 1. **Verificado:** dict por índice; campos `record_time` (nombre de la grabación), `split`, `P1_skill` (Beginner 10, Intermediate 27, Advanced 70), `P1_age` y esquinas `Point_LT/RT/RB/LB` como texto `"x, y"`.
 - Dominio: adultos, no niños; el cambio de dominio es un riesgo declarado.
 
 ## 8. El notebook `Asistente_ritmo_piano.ipynb`
@@ -112,13 +112,14 @@ Decisiones de diseño que no son obvias:
 - **Detectores simulados calibrados:** en perfil adulto el simulador da F1 de frame de video ~0.907 (V2N publicado: 0.909) y F1 de onset de audio ~0.972 (CRNN publicada: 0.967). El simulador del notebook (`detector: simple`) daba 1.000 en ambos, y con él cualquier método parece perfecto.
 - **Modo metrónomo (base desde E01):** en clase se toca con metrónomo y la partitura trae BPM y compás; la simulación parte de la partitura y simula al estudiante (`simulacion.modo: desde_partitura`). PianoVAM sigue en `desde_tocado`. Ver D5 en `docs/EXPERIMENTOS.md`.
 - **Primer resultado (E00, datos sintéticos):** con 15 épocas la GRU del notebook no supera a una regla fija sin aprendizaje; con 40 épocas sí la supera en F1 por celda. Ver `docs/EXPERIMENTOS.md`.
-- **No verificado:** modo `pianovam` y `pianovam_midi` de extremo a extremo (sin acceso a PianoVAM desde este entorno), `DetectorVideo`, campos de `metadata.json`, clave `reg_onset_output`.
+- **Verificado con PianoVAM real (29/11):** estructura de `metadata.json` (D6 en `docs/EXPERIMENTOS.md`) y fuente `pianovam_midi` con MIDI reales. Se corrigió la conversión de las esquinas del teclado (venían como texto).
+- **No verificado:** modo `pianovam` (video y audio reales) de extremo a extremo, `DetectorVideo`, clave `reg_onset_output`.
 
 ## 10. Pendientes (en orden)
 
 1. Correr `notebooks/Experimentos_colab.ipynb` en Colab con GPU (E00 y E01) y comparar con los números de CPU.
 2. **Completar `DetectorVideo`** en `src/asistente/pianovam.py` (rama `feature/adaptador-v2n`).
-3. Inspeccionar `metadata.json` de PianoVAM y ajustar `split_y_esquinas` (rama `feature/metadata-pianovam`).
+3. ~~Inspeccionar `metadata.json` y ajustar `split_y_esquinas`~~ **hecho** (D6). Las grabaciones Beginner solo están en ext-train y test.
 4. Confirmar `reg_onset_output` y medir el **desfase audio/video** (rama `feature/sincronizacion-av`); E06 mide cuánto importa.
 5. Correr `fuente: pianovam_midi` (notas reales + detectores simulados) y luego `fuente: pianovam` con pocas grabaciones.
 6. Correr E01-E07 y escribir las conclusiones en `docs/EXPERIMENTOS.md`.
