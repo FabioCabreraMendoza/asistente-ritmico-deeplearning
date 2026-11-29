@@ -1,0 +1,72 @@
+"""Tabla de resultados por experimento (media ± desviación entre semillas) a partir del registro CSV.
+
+Uso: python -m asistente.resumen E00_lineas_base --salida docs/resultados/E00_lineas_base.md
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+from .registro import leer
+
+COLUMNAS = [
+    ("valid_f1_macro", "F1 macro", 3),
+    ("valid_f1_correcta", "F1 correcta", 3),
+    ("valid_f1_omitida", "F1 omitida", 3),
+    ("valid_f1_agregada", "F1 agregada", 3),
+    ("valid_f1_avisos", "F1 avisos", 3),
+    ("valid_mae_desv_ms", "MAE desviadas (ms)", 1),
+    ("valid_mae_ms", "MAE todas (ms)", 1),
+]
+
+
+def tabla(filas: list, columnas=COLUMNAS) -> str:
+    """Agrupa por variante (orden de aparición). Si una (variante, semilla) se repite, gana la última."""
+    ultimas: dict = {}
+    for f in filas:
+        ultimas[(f["variante"], f["semilla"])] = f
+    variantes: dict = {}
+    for (v, _), f in ultimas.items():
+        variantes.setdefault(v, []).append(f)
+    enc = ["variante", "semillas", *[c[1] for c in columnas], "parámetros", "commit"]
+    lineas = ["| " + " | ".join(enc) + " |", "|" + "---|" * len(enc)]
+    for v, fs in variantes.items():
+        celdas = [v, str(len(fs))]
+        for clave, _, dec in columnas:
+            x = np.array([float(f[clave]) for f in fs if f.get(clave) not in (None, "", "nan")])
+            if len(x) == 0:
+                celdas.append("-")
+            elif len(x) == 1:
+                celdas.append(f"{x[0]:.{dec}f}")
+            else:
+                celdas.append(f"{x.mean():.{dec}f} ± {x.std(ddof=1):.{dec}f}")
+        celdas += [fs[0].get("parametros", "-"), ",".join(sorted({f.get("commit", "?") for f in fs}))]
+        lineas.append("| " + " | ".join(celdas) + " |")
+    return "\n".join(lineas)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("experimento")
+    ap.add_argument("--registro", default="registro/experimentos.csv")
+    ap.add_argument("--salida")
+    a = ap.parse_args(argv)
+    filas = [f for f in leer(a.registro) if f["experimento"] == a.experimento]
+    if not filas:
+        raise SystemExit(f"No hay filas de {a.experimento} en {a.registro}")
+    t = tabla(filas)
+    print(t)
+    if a.salida:
+        Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.salida).write_text(
+            f"# {a.experimento}\n\nGenerado por `python -m asistente.resumen`. Media ± desviación "
+            f"estándar entre semillas, conjunto valid.\n\n{t}\n",
+            encoding="utf-8",
+        )
+
+
+if __name__ == "__main__":
+    main()

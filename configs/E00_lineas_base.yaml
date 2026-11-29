@@ -1,0 +1,18 @@
+experimento: E00_lineas_base
+pregunta: >
+  ¿La GRU del notebook supera a una regla fija sin aprendizaje? ¿Le alcanzan 15 épocas?
+  ¿Cuánto cambia el F1 de avisos si se ignoran los tramos de 1-2 pasos (posprocesado)?
+hipotesis: >
+  La regla acierta casi todo lo que está lejos de los bordes de las notas, pero falla en los bordes
+  (jitter de los detectores) y en notas desviadas (que marca como omitida + agregada). La GRU, al
+  ver la ventana completa, debería corregir eso, pero solo si entrena lo suficiente. El
+  posprocesado debería subir el F1 de avisos de ambos métodos, porque elimina falsos avisos cortos.
+base: base.yaml
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla}
+  regla_post3: {modelo.tipo: regla, evaluacion.min_pasos_aviso: 3}
+  gru_cuaderno: {}
+  gru_cuaderno_post3: {evaluacion.min_pasos_aviso: 3}
+  mlp_40ep_post3: {modelo.tipo: mlp, entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+  gru_40ep_post3: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}

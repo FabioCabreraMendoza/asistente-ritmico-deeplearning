@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asistente-ritmo"
+version = "0.1.0"
+description = "Asistente de ritmo para piano con Deep Learning (curso de Deep Learning, UPAO)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pyyaml"]
+
+[project.optional-dependencies]
+entrenamiento = ["torch"]
+pianovam = ["piano_transcription_inference", "pretty_midi", "librosa", "opencv-python-headless", "huggingface_hub"]
+dev = ["pytest", "ruff", "nbstripout", "pre-commit"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E741", "B905"]

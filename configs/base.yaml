@@ -1,0 +1,60 @@
+# Configuración base. Valores del notebook original salvo donde se indica.
+# Cada experimento (E0x_*.yaml) parte de aquí y solo cambia lo que estudia.
+nombre: base
+semilla: 7
+
+datos:
+  fuente: sintetica          # sintetica | pianovam_midi | pianovam
+  semilla_datos: 0
+  n_train: 12                # notebook: 6 (aquí más, porque son sintéticas y baratas)
+  n_valid: 4
+  n_test: 4
+  dur_s: 60
+  perfil_train: adulto       # adulto | nino | mixto
+  perfil_eval: adulto
+  detector: calibrado        # calibrado | simple (notebook: simple)
+  paso_s: 0.04
+  ventana: 50
+  salto: 25
+
+simulacion:
+  p_omit: 0.08
+  p_agr: 0.08
+  p_desv: 0.15
+  desv_ms: [60, 300]
+  resortear_por_epoca: true
+
+aumentos:
+  desfase_av_ms: 0
+  ruido: 0.0
+  apagar_rama_p: 0.0
+  escala_ganancia: 0.0
+
+modelo:
+  tipo: gru                  # gru | lstm | mlp | regla
+  bidireccional: true
+  oculto: 128
+  capas: 1
+  dropout: 0.2
+  entradas: [video, audio, partitura]
+
+entrenamiento:
+  epocas: 15
+  lr: 1.0e-3
+  batch: 32
+  weight_decay: 1.0e-4
+  pesos_clase: raiz          # ninguno | raiz | inversa
+  tope_peso: 30
+  gamma_focal: 0.0
+  lam_dev: 1.0
+  paciencia: 0
+  programador: ninguno       # ninguno | coseno
+  recorte_grad: 1.0
+  dispositivo: auto
+
+evaluacion:
+  tol_ms: 50
+  min_pasos_aviso: 1         # posprocesado (notebook: 1)
+  tol_evento_pasos: 2
+  usar_test: false
+  sensibilidad: true

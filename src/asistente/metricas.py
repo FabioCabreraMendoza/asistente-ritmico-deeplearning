@@ -1,0 +1,138 @@
+"""Métricas (numpy, sin torch): F1 por celda, error de desviación y F1 de avisos al estudiante."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .constantes import AGREGADA, CLASES, CORRECTA, OMITIDA, UNIDAD_DEV_MS
+
+
+def f1_por_clase(y, p, n: int = 4) -> dict:
+    y, p = np.asarray(y).ravel(), np.asarray(p).ravel()
+    out = {}
+    for c in range(n):
+        tp = int(((y == c) & (p == c)).sum())
+        fp = int(((y != c) & (p == c)).sum())
+        fn = int(((y == c) & (p != c)).sum())
+        pr = tp / (tp + fp) if tp + fp else 0.0
+        rc = tp / (tp + fn) if tp + fn else 0.0
+        out[CLASES[c]] = dict(
+            f1=(2 * pr * rc / (pr + rc) if pr + rc else 0.0), precision=pr, recall=rc, soporte=tp + fn
+        )
+    return out
+
+
+def f1_macro(f1: dict) -> float:
+    """Promedio del F1 de correcta, omitida y agregada (sin 'sin nota', que es casi siempre ~1)."""
+    return float(np.mean([f1[c]["f1"] for c in CLASES[1:]]))
+
+
+def mae_ms(dev_pred, dev_real, mask, solo_desde_ms: float = 0.0) -> float:
+    """Error absoluto medio de la desviación en ms, solo donde hay nota emparejada. Entradas en 100 ms.
+    Con `solo_desde_ms` > 0 se mide solo en notas cuya desviación real es al menos ese valor."""
+    m = np.asarray(mask) > 0
+    if solo_desde_ms:
+        m &= np.abs(np.asarray(dev_real)) * UNIDAD_DEV_MS >= solo_desde_ms
+    if not m.any():
+        return float("nan")
+    return float(np.abs(np.asarray(dev_pred)[m] - np.asarray(dev_real)[m]).mean() * UNIDAD_DEV_MS)
+
+
+# ---------------------------------------------------------------------------------------------
+# Avisos: lo que el estudiante vería. Una métrica por celda premia acertar notas largas; aquí
+# cada error cuenta una vez, como en el reporte (tecla + instante).
+# ---------------------------------------------------------------------------------------------
+TIPOS_AVISO = ("omitida", "agregada", "tarde", "temprano")
+
+
+def _largo_tramo(estado, i, k):
+    c, n = estado[i, k], 1
+    while i + n < len(estado) and estado[i + n, k] == c:
+        n += 1
+    return n
+
+
+def avisos(estado, dev_ms, tol_ms: float = 50.0, mask_inicio=None, min_pasos: int = 1):
+    """Lista de avisos (tipo, tecla, paso) a partir de un mapa de estados (T,88) y desviaciones en ms.
+
+    Omitida/agregada: se avisa en el primer paso de cada tramo de al menos `min_pasos` pasos
+    (posprocesado: los tramos de 1-2 pasos suelen ser bordes de notas, no errores). Desviación: en el
+    inicio de cada tramo 'correcta' (o en `mask_inicio` si se da, para las etiquetas reales) si
+    |dev| >= tol_ms.
+    """
+    estado = np.asarray(estado)
+    out = []
+    previo = np.vstack([np.full((1, estado.shape[1]), -1), estado[:-1]])
+    inicio = estado != previo
+    for i, k in zip(*np.nonzero(inicio & (estado != 0))):
+        c = int(estado[i, k])
+        if c in (OMITIDA, AGREGADA) and min_pasos > 1 and _largo_tramo(estado, i, k) < min_pasos:
+            continue
+        if c == OMITIDA:
+            out.append(("omitida", int(k), int(i)))
+        elif c == AGREGADA:
+            out.append(("agregada", int(k), int(i)))
+        elif c == CORRECTA and mask_inicio is None and abs(dev_ms[i, k]) >= tol_ms:
+            out.append(("tarde" if dev_ms[i, k] > 0 else "temprano", int(k), int(i)))
+    if mask_inicio is not None:
+        for i, k in zip(*np.nonzero(np.asarray(mask_inicio) > 0)):
+            if abs(dev_ms[i, k]) >= tol_ms:
+                out.append(("tarde" if dev_ms[i, k] > 0 else "temprano", int(k), int(i)))
+    return out
+
+
+def emparejar_avisos(pred: list, real: list, tol_pasos: int = 2) -> dict:
+    """Empareja avisos del mismo tipo y tecla a <= tol_pasos. Devuelve P/R/F1 por tipo y global."""
+    res, TP, FP, FN = {}, 0, 0, 0
+    for tipo in TIPOS_AVISO:
+        P = sorted((k, i) for t, k, i in pred if t == tipo)
+        R = sorted((k, i) for t, k, i in real if t == tipo)
+        usados = np.zeros(len(R), bool)
+        por_tecla: dict = {}
+        for j, (k, i) in enumerate(R):
+            por_tecla.setdefault(k, []).append((i, j))
+        tp = 0
+        for k, i in P:
+            mejor, dmin = None, tol_pasos + 1
+            for ir, j in por_tecla.get(k, []):
+                d = abs(ir - i)
+                if not usados[j] and d < dmin:
+                    mejor, dmin = j, d
+            if mejor is not None:
+                usados[mejor] = True
+                tp += 1
+        fp, fn = len(P) - tp, len(R) - tp
+        pr = tp / (tp + fp) if tp + fp else 0.0
+        rc = tp / (tp + fn) if tp + fn else 0.0
+        res[tipo] = dict(f1=2 * pr * rc / (pr + rc) if pr + rc else 0.0, precision=pr, recall=rc, soporte=len(R))
+        TP, FP, FN = TP + tp, FP + fp, FN + fn
+    pr = TP / (TP + FP) if TP + FP else 0.0
+    rc = TP / (TP + FN) if TP + FN else 0.0
+    res["global"] = dict(f1=2 * pr * rc / (pr + rc) if pr + rc else 0.0, precision=pr, recall=rc, soporte=TP + FN)
+    return res
+
+
+# ---------------------------------------------------------------------------------------------
+# Calidad de los detectores (para calibrar el simulador contra lo publicado)
+# ---------------------------------------------------------------------------------------------
+def f1_binario(y, p) -> float:
+    y, p = np.asarray(y).astype(bool), np.asarray(p).astype(bool)
+    tp, fp, fn = (y & p).sum(), (~y & p).sum(), (y & ~p).sum()
+    return float(2 * tp / (2 * tp + fp + fn)) if tp + fp + fn else 1.0
+
+
+def picos(A, umbral: float = 0.5):
+    """Máximos locales por tecla por encima del umbral -> lista de (tecla, paso)."""
+    A = np.asarray(A)
+    izq = np.vstack([np.zeros((1, A.shape[1])), A[:-1]])
+    der = np.vstack([A[1:], np.zeros((1, A.shape[1]))])
+    m = (A >= umbral) & (A >= izq) & (A > der)
+    return [(int(k), int(i)) for i, k in zip(*np.nonzero(m))]
+
+
+def f1_onsets(onset_real, A, tol_pasos: int = 1, umbral: float = 0.5) -> float:
+    """F1 de inicios de nota con tolerancia (1 paso de 40 ms ~ la tolerancia estándar de 50 ms)."""
+    R = [(int(k), int(i)) for i, k in zip(*np.nonzero(np.asarray(onset_real) > 0))]
+    P = picos(A, umbral)
+    r = emparejar_avisos([("omitida", k, i) for k, i in P], [("omitida", k, i) for k, i in R], tol_pasos)
+    return r["omitida"]["f1"]

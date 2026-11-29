@@ -1,0 +1,6 @@
+# Lo mínimo para el CI (CPU, sin datos). torch CPU se instala aparte en el workflow.
+numpy>=1.26
+pyyaml>=6.0
+pytest>=8
+ruff>=0.6
+nbstripout>=0.7

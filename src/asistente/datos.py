@@ -1,0 +1,105 @@
+"""Grabaciones -> entradas (T, 264) y etiquetas, y ventanas de entrenamiento.
+
+No depende de torch: `Ventanas` devuelve arreglos numpy y el DataLoader los convierte a tensores.
+Así las pruebas de esta parte corren en el CI sin instalar PyTorch.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .config import Config
+from .partitura import etiquetas_completas, notas_a_roll, simular_partitura
+from .sintetico import desplazar, grabacion_sintetica
+
+SPLITS = ("train", "valid", "test")
+
+
+def _perfil_de(perfil: str, i: int) -> str:
+    if perfil == "mixto":
+        return ("adulto", "nino")[i % 2]
+    return perfil
+
+
+def armar_grabaciones(cfg: Config) -> dict:
+    """Devuelve {'train': [...], 'valid': [...], 'test': [...]} con grabaciones (dict con V, A, tocadas, T, bpm).
+
+    Se separa siempre por grabación, nunca por ventana, para que no se filtre información.
+    """
+    d = cfg.datos
+    n = {"train": d.n_train, "valid": d.n_valid, "test": d.n_test}
+    if d.fuente == "sintetica":
+        out = {}
+        for j, split in enumerate(SPLITS):
+            rng = np.random.default_rng([d.semilla_datos, j])
+            perfil = d.perfil_train if split == "train" else d.perfil_eval
+            desfase = 0.0 if split == "train" else d.desfase_av_ms_eval
+            out[split] = [
+                grabacion_sintetica(rng, i, d.dur_s, d.paso_s, _perfil_de(perfil, i), d.detector, desfase)
+                for i in range(n[split])
+            ]
+        return out
+    from . import pianovam  # importa dependencias pesadas solo si hacen falta
+
+    if d.fuente == "pianovam_midi":
+        return pianovam.grabaciones_midi_con_detectores_simulados(cfg, n)
+    if d.fuente == "pianovam":
+        return pianovam.grabaciones_reales(cfg, n)
+    raise ValueError(f"fuente desconocida: {d.fuente}")
+
+
+def preparar(g: dict, cfg: Config, rng: np.random.Generator, entrenamiento: bool):
+    """Sortea errores, arma la partitura y aplica los aumentos. -> X (T,264), estado, dev, mask."""
+    s, a, d = cfg.simulacion, cfg.aumentos, cfg.datos
+    partitura, ev = simular_partitura(g["tocadas"], rng, s.p_omit, s.p_agr, s.p_desv, s.desv_ms)
+    S, _ = notas_a_roll(partitura, g["T"], d.paso_s)
+    V, A = g["V"], g["A"]
+    if entrenamiento:
+        if a.desfase_av_ms:
+            V = desplazar(V, int(round(rng.uniform(-a.desfase_av_ms, a.desfase_av_ms) / 1000.0 / d.paso_s)))
+        if a.escala_ganancia:
+            V = V * rng.uniform(1 - a.escala_ganancia, 1.0)
+            A = A * rng.uniform(1 - a.escala_ganancia, 1.0)
+        if a.ruido:
+            V = np.clip(V + rng.normal(0, a.ruido, V.shape), 0, 1)
+            A = np.clip(A + rng.normal(0, a.ruido, A.shape), 0, 1)
+    X = np.concatenate([V, A, S], axis=1).astype(np.float32)
+    est, dev, m = etiquetas_completas(ev, g["T"], d.paso_s)
+    return X, est, dev, m
+
+
+class Ventanas:
+    """Ventanas de `ventana` pasos. En entrenamiento la partitura y los errores se sortean de nuevo
+    en cada época (para que la red no memorice los errores). En valid/test quedan fijos."""
+
+    def __init__(self, grabaciones: list, cfg: Config, entrenamiento: bool, semilla: int):
+        self.g, self.cfg, self.entr, self.semilla = grabaciones, cfg, entrenamiento, semilla
+        self.ep_actual = None
+        self.nueva_epoca(0)
+
+    def nueva_epoca(self, ep: int):
+        if not self.entr or not self.cfg.simulacion.resortear_por_epoca:
+            ep = 0
+        if ep == self.ep_actual:
+            return
+        self.ep_actual = ep
+        W, H = self.cfg.datos.ventana, self.cfg.datos.salto
+        self.datos, self.idx = [], []
+        for r, g in enumerate(self.g):
+            rng = np.random.default_rng([self.semilla, ep, r])
+            self.datos.append(preparar(g, self.cfg, rng, self.entr))
+            self.idx += [(r, s) for s in range(0, g["T"] - W + 1, H)]
+
+    def __len__(self):
+        return len(self.idx)
+
+    def __getitem__(self, i):
+        r, s = self.idx[i]
+        sl = slice(s, s + self.cfg.datos.ventana)
+        return tuple(np.ascontiguousarray(a[sl]) for a in self.datos[r])
+
+    def conteo_clases(self) -> np.ndarray:
+        cnt = np.zeros(4)
+        for _, est, _, _ in self.datos:
+            cnt += np.bincount(est.ravel(), minlength=4)
+        return cnt
