@@ -179,7 +179,7 @@ cada barrido). Línea base que hay que superar: regla_post3.
 
 ### Nota sobre los commits del registro
 
-Las filas de E01 a E10 citan varios commits: `5ac49f4`, `1fde4ac`, `5720f19` y los de las filas parciales
+Las filas de E01 a E10 citan varios commits (E10: `ee90ed1`): `5ac49f4`, `1fde4ac`, `5720f19` y los de las filas parciales
 del registro. Entre esos commits solo cambiaron el registro, la documentación y el código de PianoVAM (D6,
 D7). El código que usan los experimentos sintéticos es idéntico en todos, así que cualquiera de ellos
 reproduce los números. E09 corre con `1fde4ac`, o posterior.
@@ -377,7 +377,64 @@ valid (splits de `metadata.json`), recortadas a 180 s, perfil de detectores `pia
    duplicaba el F1 de avisos, aquí lo empeora (0.325 → 0.237 en la GRU), porque borra notas cortas reales.
    **El posprocesado depende del dominio y hay que elegirlo por separado para PianoVAM y para la clase.**
 
-<!-- E10 -->
+### E10 — Modelo recomendado contra la regla
+
+Tabla: [`resultados/E10_modelo_recomendado.md`](resultados/E10_modelo_recomendado.md). GRU bidireccional de 256
+unidades, lr 1e-3, hasta 80 épocas con parada temprana (paciencia 15), aumento de desfase de ±120 ms y
+posprocesado de 3 pasos. 3 semillas.
+
+| Evaluación | Método | F1 macro | F1 avisos | MAE desviadas (ms) | F1 macro sin audio |
+|---|---|---|---|---|---|
+| adulto | regla | 0.700 | 0.431 | **71.8** | 0.700 |
+| adulto | **GRU 256** | **0.787 ± 0.052** | 0.458 ± 0.069 | 83.1 ± 16.1 | 0.548 |
+| niño | regla | 0.613 | 0.297 | 78.2 | 0.613 |
+| niño | **GRU 256, entrenada mixto** | **0.679 ± 0.016** | **0.346 ± 0.025** | **53.8 ± 6.6** | 0.455 |
+
+1. **En adulto, la GRU supera a la regla con claridad en F1 macro** (+0.087). En avisos la ventaja (+0.027)
+   queda dentro del ruido, y la regla sigue siendo mejor en milisegundos.
+2. **En el dominio de destino (niño), la GRU entrenada con datos mixtos gana en las tres métricas**, incluida
+   la desviación (54 contra 78 ms). Ahí, con más jitter y deriva, una regla fija sufre más que una red
+   que aprendió el patrón.
+3. **Ahora la red sí usa el audio:** al apagarlo, el F1 cae de 0.787 a 0.548 (en E01 no caía). El aumento de
+   desfase hace al video menos confiable para ubicar los inicios, y la red aprende a buscarlos en el
+   audio. Es un efecto secundario útil del aumento de datos.
+4. **La paciencia de 15 fue corta:** una semilla en adulto se detuvo en la época 33 (mejor época 18) y eso
+   explica la desviación alta (±0.052). En `configs/recomendado.yaml` queda en 25.
+
+## Síntesis (para el informe y la defensa)
+
+- **Qué se construyó además del notebook:**
+  - Detectores simulados calibrados con el F1 publicado (en ejercicios y en notas reales de PianoVAM).
+  - Modo metrónomo, en el que la partitura es la referencia.
+  - Perfil niño.
+  - Línea base sin aprendizaje.
+  - Métricas pensadas en lo que ve el estudiante (avisos, ms en notas desviadas).
+  - Once barridos registrados con commit, configuración y semillas.
+- **Qué se aprendió:**
+  1. La partitura es imprescindible (E01): respalda el requisito del profesor.
+  2. La GRU bidireccional es la mejor opción del curso (E02), pero necesita capacidad (E03), entrenamiento
+     (E00, E03) y pesos de clase (E04). Con la configuración del notebook ni siquiera superaba a una regla.
+  3. Los datos pesan más que la arquitectura: la curva de aprendizaje no se aplana (E07), y el cambio de
+     dominio adulto → niño solo se corrige con datos parecidos al destino (E05). **PianoVAM sirve para
+     empezar, pero el proyecto necesita grabaciones de estudiantes.**
+  4. La sincronización audio/video importa (E06), y el aumento de desfase es gratis y hace que la red use el
+     audio (E10).
+  5. Los posprocesados dependen del dominio (E00 contra E09).
+  6. El pulso explícito no hace falta: la partitura ya trae el ritmo (E08).
+- **Punto débil abierto:** la desviación en ms. En adulto, la regla todavía mide mejor (72 contra 83 ms).
+
+## Propuestas de mejora (siguientes experimentos)
+
+1. **Reformular la salida de desviación:** predecirla solo en los inicios de la partitura, y como
+   clasificación por intervalos (por ejemplo, de 20 ms entre -300 y +300) en lugar de regresión. E04 mostró
+   que no es un problema del peso de la pérdida.
+2. **Rama de audio propia:** ensanchar el pulso de inicio (±1 paso) o proyectar el audio por separado antes
+   de juntarlo, para que la red lo use aunque el video esté sincronizado (E01 contra E10).
+3. **PianoVAM con todas las grabaciones de train** (y ext-train, que trae 8 de principiantes) usando
+   `fuente: pianovam_midi` y `configs/recomendado.yaml`, con `min_pasos_aviso: 1`.
+4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
+   aplica.
+
 
 ## Estado de los experimentos
 
@@ -393,7 +450,7 @@ valid (splits de `metadata.json`), recortadas a 180 s, perfil de detectores `pia
 | E07 | Curva de aprendizaje (cuántas grabaciones) y detector simple vs calibrado | **hecho** |
 | E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | **hecho** |
 | E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | **hecho** |
-| E10 | Modelo recomendado (256 unidades, 80 épocas, aumento de desfase) contra la regla | en curso |
+| E10 | Modelo recomendado (256 unidades, 80 épocas, aumento de desfase) contra la regla | **hecho** |
 
 ## Limitaciones (para el informe)
 

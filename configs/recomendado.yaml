@@ -1,0 +1,25 @@
+# Configuración recomendada tras E00-E10 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
+# Cada cambio respecto a base.yaml cita el experimento que lo justifica (docs/EXPERIMENTOS.md).
+nombre: recomendado
+semilla: 7
+datos:
+  fuente: sintetica
+  n_train: 24                # E07: más datos es la palanca más grande (con PianoVAM: todas las de train)
+  perfil_train: mixto        # E05: mezclar datos parecidos a los niños recupera casi todo el cambio de dominio
+  perfil_eval: nino
+simulacion:
+  modo: desde_partitura      # D5: metrónomo y partitura con BPM y compás, como en clase
+aumentos:
+  desfase_av_ms: 120         # E06: robustez al desfase audio/video, sin costo; E10: obliga a usar el audio
+modelo:
+  tipo: gru                  # E02: GRU bidireccional > LSTM, MLP, GRU causal y 2 capas
+  bidireccional: true
+  oculto: 256                # E03: 256 > 128 > 64 con cualquier lr
+  entradas: [video, audio, partitura]   # E01: la partitura es imprescindible; E08: el pulso no aporta
+entrenamiento:
+  epocas: 80
+  lr: 1.0e-3                 # E03
+  pesos_clase: raiz          # E04: sin pesos la red colapsa; inversa/focal no mejoran
+  paciencia: 25              # E10: con 15 una semilla se detuvo en la época 33 (valid ruidoso)
+evaluacion:
+  min_pasos_aviso: 3         # E00 (ejercicios lentos). OJO: con PianoVAM usar 1 (E09)

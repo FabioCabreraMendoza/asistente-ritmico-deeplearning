@@ -111,7 +111,7 @@ Decisiones de diseño que no son obvias:
 - **Probado y ejecutado (CPU, torch 2.15):** modelo, pérdida, entrenamiento etapa 1, evaluación por grabación completa, reporte con compás y tiempo, barridos y registro. 31 pruebas con `pytest` (numpy + torch CPU).
 - **Detectores simulados calibrados:** en perfil adulto el simulador da F1 de frame de video ~0.907 (V2N publicado: 0.909) y F1 de onset de audio ~0.972 (CRNN publicada: 0.967). El simulador del notebook (`detector: simple`) daba 1.000 en ambos, y con él cualquier método parece perfecto.
 - **Modo metrónomo (base desde E01):** en clase se toca con metrónomo y la partitura trae BPM y compás; la simulación parte de la partitura y simula al estudiante (`simulacion.modo: desde_partitura`). PianoVAM sigue en `desde_tocado`. Ver D5 en `docs/EXPERIMENTOS.md`.
-- **Primer resultado (E00, datos sintéticos):** con 15 épocas la GRU del notebook no supera a una regla fija sin aprendizaje; con 40 épocas sí la supera en F1 por celda. Ver `docs/EXPERIMENTOS.md`.
+- **Experimentos E00-E10 hechos (datos sintéticos y notas reales de PianoVAM con detectores simulados):** conclusiones y síntesis en `docs/EXPERIMENTOS.md`. Configuración de partida: `configs/recomendado.yaml` (GRU bi de 256 unidades, lr 1e-3, 80 épocas, pesos de raíz, aumento de desfase, entrenamiento mixto). La GRU del notebook (128 unidades, 15 épocas) no superaba a una regla sin aprendizaje; la recomendada sí, sobre todo en el perfil niño. El punto débil abierto es la desviación en ms.
 - **Verificado con PianoVAM real (29/11):** estructura de `metadata.json` (D6 en `docs/EXPERIMENTOS.md`) y fuente `pianovam_midi` con MIDI reales. Se corrigió la conversión de las esquinas del teclado (venían como texto).
 - **No verificado:** modo `pianovam` (video y audio reales) de extremo a extremo, `DetectorVideo`, clave `reg_onset_output`.
 
@@ -122,7 +122,7 @@ Decisiones de diseño que no son obvias:
 3. ~~Inspeccionar `metadata.json` y ajustar `split_y_esquinas`~~ **hecho** (D6). Las grabaciones Beginner solo están en ext-train y test.
 4. Confirmar `reg_onset_output` y medir el **desfase audio/video** (rama `feature/sincronizacion-av`); E06 mide cuánto importa.
 5. Correr `fuente: pianovam_midi` (notas reales + detectores simulados) y luego `fuente: pianovam` con pocas grabaciones.
-6. Correr E01-E07 y escribir las conclusiones en `docs/EXPERIMENTOS.md`.
+6. ~~Correr E01-E07~~ **hecho** (E00-E10). Siguientes: las propuestas de mejora al final de `docs/EXPERIMENTOS.md` (salida de desviación, rama de audio, PianoVAM completo).
 7. Decidir si se hace fine-tuning (solo si la etapa 1 deja margen).
 8. Lectura de la partitura de cada ejercicio (MIDI o MusicXML + BPM) y alineación si el estudiante se salta compases.
 9. Cuando haya permisos: grabaciones propias con su partitura para evaluar de verdad.
