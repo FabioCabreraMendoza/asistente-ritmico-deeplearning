@@ -1,0 +1,206 @@
+# Contexto del proyecto: Asistente de ritmo para piano con Deep Learning
+
+Documento para que Claude Code (y el equipo) entienda el proyecto y la investigación detrás. Escrito el 28 de noviembre de 2026; secciones 9, 10, 11, 12.2 y 14 actualizadas el 29 de noviembre de 2026 al pasar el código a `src/`.
+
+## 1. Qué es el proyecto
+
+- **Curso:** Deep Learning, Universidad Privada Antenor Orrego (UPAO), Ingeniería de Sistemas e IA. Docente: Mg. Walter Leturia.
+- **Equipo:** Cabrera Mendoza Fabio Alejandro, Bazauri Villanueva Angel Sebastian, Salinas Rojas Joseph Kevin, Asuncion Chira Luis Gerardo, Baldeón Julca Rodrigo.
+- **Problema:** estudiantes de piano (niños en clase) practican sin docente y les cuesta mantener el pulso y la precisión rítmica. El asistente compara lo que toca el estudiante con la partitura del ejercicio y le muestra qué tecla falló, en qué compás y cuánto se desvió.
+- **Restricción práctica:** no se han conseguido videos de estudiantes por permisos. Por eso el entrenamiento preliminar usa PianoVAM (adultos) y errores simulados.
+- **Idioma de trabajo:** español. Responder y comentar el código en español.
+
+## 2. Retroalimentación del profesor (decisiones obligatorias)
+
+Del 14 de octubre:
+1. Considerar **video** como entrada para omitir el primer preprocesamiento de audio.
+2. La **entrada de la red debe incluir lo que se toca y lo que debería tocarse** (la partitura). No basta con decir "se adelantó / no se adelantó".
+3. La red **no debe ser generativa**; debe ser discriminativa.
+4. Elegir qué modelo conviene al proyecto, con justificación técnica.
+
+Control de avance pedía: problema, datasets (no vale usar solo 1), tipo de red, si habrá transfer learning o fine-tuning, entrada, salida y entrenamiento preliminar.
+
+## 3. Restricciones de la tarea de transfer learning (11 de noviembre)
+
+- Buscar **2 modelos** aplicables a transfer learning, describiendo arquitectura, dominio, dataset de entrenamiento y otros.
+- **No usar modelos populares/genéricos.** Basarse en literatura blanca y estado del arte.
+- Solo modelos **dentro del dominio** del proyecto (piano), no demasiado amplios.
+- Se permiten modelos parciales ("frankenstein", cortar un modelo), pero como **última opción**.
+- **No usar transformers** (no se han visto en clase). **GRU/LSTM sí** (se vio la GRU el 11 de noviembre), así que una CRNN es aceptable.
+- Es una tarea teórica; la justificación puede ser técnica. La defensa fue de 5 minutos.
+
+## 4. Diseño actual
+
+Reloj común: el metrónomo marca 0 s. Todo se lleva a una rejilla de **40 ms (25 fps)**. Ventana de **50 pasos = 2 s**, paso entre ventanas de 1 s.
+
+| Entrada por paso | Fuente | Valores |
+|---|---|---|
+| Video del teclado | V2N congelado, salida "key hold" | 88 |
+| Audio | CRNN de ByteDance congelada, salida de inicio de nota (`reg_onset_output`), 100 pasos/s reducidos a 25 con máximo de cada 4 | 88 |
+| Partitura | piano-roll del ejercicio (de MIDI o MusicXML + BPM), entra directo a la GRU, sin modelo preentrenado | 88 |
+
+Entrada total por ventana: **50 × 264**. Red nueva: LayerNorm, Linear(264→128), ReLU, **GRU bidireccional**, y dos cabezas:
+- **Salida 1:** estado por tecla y paso, `(50, 88, 4)`: sin nota, correcta, omitida, agregada.
+- **Salida 2:** desviación en ms por tecla y paso, `(50, 88)` (en el código en unidades de 100 ms; positivo = tarde).
+
+Cómo se ubica el error en la partitura: el segundo del error se convierte en tiempo musical con el tempo (`pulso = t × BPM / 60`) y de ahí a compás y tiempo. Asume tempo fijo y que el estudiante toca de corrido; si se salta o repite compases, la correspondencia se desfasa (mejora futura: alineación tipo DTW).
+
+Causalidad: la biGRU **no es causal** (usa pasado y futuro de la ventana). Por eso la retroalimentación llega al terminar cada ventana, no nota por nota en vivo.
+
+## 5. Estrategia de transfer learning
+
+1. **Feature extraction:** V2N y CRNN congelados; sus salidas se guardan en disco; solo se entrena la GRU nueva y las cabezas (lr alta, p. ej. 1e-3). Usar probabilidades sin umbral.
+2. **Fine-tuning:** descongelar las últimas capas de cada detector con lr mucho menor (p. ej. 1e-5). Valores de partida, a afinar. Exige pasar video y audio por los modelos en cada paso de entrenamiento (no con características guardadas).
+3. Comparar contra un modelo entrenado desde cero. Evaluar con F1 por clase y MAE en ms, dividiendo **por grabación** (no por ventana). Usar los splits de PianoVAM.
+
+## 6. Modelos elegidos (investigación)
+
+### V2N (video)
+- **Paper:** "Multi-Task Multi-Frame Visual Piano Transcription", Kim, Sohn, Nam, Lerch, ISMIR 2026, arXiv 2608.03419.
+- **Código:** https://github.com/yonghyunk1m/V2N (según el paper; checkpoints en el repo). Peso citado: `v2n_pianovam.safetensors` en la release v0.1. Licencias: código MIT, pesos CC BY 4.0.
+- **Arquitectura:** ResNet-18 en gris, entrenado desde cero, sobre ventanas de 5 fotogramas (extractor tipo S2S), más 3 bloques convolucionales tomados de Conformer **sin autoatención**, más 4 cabezas BiLSTM(256). ~28.2M parámetros.
+- **Entrada:** video recortado por transformación de perspectiva al teclado, **800×144, gris, 25 fps**; segmentos de 1 s con paso de 0.5 s, conservando la parte central de cada predicción.
+- **Salidas:** onset, offset y key hold por tecla (88) y velocity. Para este proyecto se usa **key hold**.
+- **Dataset:** PianoVAM. F1 de onset 94.7% (50 ms) / 97.0% (100 ms); frame 90.9%. La transferencia PianoVAM↔R3 cae mucho (riesgo de generalización).
+- **Preprocesamiento:** PianoVAM trae esquinas anotadas del teclado; hace falta el warp de perspectiva.
+
+### CRNN de ByteDance (audio)
+- **Paper:** Kong et al., "High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times", arXiv 2010.01815 (2021).
+- **Código/pesos:** paquete PyPI `piano_transcription_inference` (`PianoTranscription(device, checkpoint_path=None)`, `transcribe(audio, midi_path)`); checkpoint desde Zenodo (record 4034264). Repo de entrenamiento: github.com/bytedance/piano_transcription.
+- **Arquitectura:** 4 submódulos (velocity, onset, frame, offset); cada uno con 4 bloques convolucionales (48/64/96/128 canales, pooling solo en frecuencia), FC 768 y 2 biGRU(256), 88 sigmoides. ~20.2M parámetros. **No causal.**
+- **Entrada:** audio 16 kHz, log-mel 229 bins, hop 10 ms, segmentos de 10 s.
+- **Dataset:** MAESTRO v2.0.0. F1 de onset 96.72%. Resolución temporal de 10 ms (contra 40 ms del video).
+- **Verificar en Colab:** que `transcribe(...)["output_dict"]` tenga la clave `reg_onset_output` (el notebook imprime las claves).
+
+### Rama de partitura
+La partitura es simbólica y ya es una señal limpia: la opción por defecto es **entrenarla desde cero** dentro de la GRU. Opción de último recurso (frankenstein): el **encoder de PianoTree VAE** (Wang et al., ISMIR 2020, arXiv 2008.07118; GRU bidireccional jerárquica; 5K piezas de Musicalion y POP909, 19.8K segmentos de 8 tiempos; embeddings de 512 por instante; código MIT en github.com/ZZWaang/PianoTree-VAE, **no se confirmó que haya pesos**). Problemas: es un VAE (generativo; solo se usaría el encoder), trabaja con segmentos de 8 tiempos y repertorio adulto.
+
+### Modelos descartados y por qué
+- **Video2Roll Net (Audeo):** ResNet18 + autoatención; F1 56.4%; entrenado con un solo pianista; pesos en Drive sin licencia.
+- **hFT-Transformer, ViT visual:** transformers.
+- **Sight to Sound:** sin implementación oficial; reimplementación de tesis generaliza mal (F1 28.04).
+- **Onsets and Frames:** código obsoleto (TF 1.15).
+- **MidiBERT-Piano:** 111M parámetros, BERT (transformer).
+- **Transkun:** transformer + semi-CRF, salida MIDI.
+- **PianoVAM filtro visual:** usa MediaPipe Hands (no es el detector de teclas).
+- **Agrawal & Dixon 2020 (Siamese CNN audio-partitura):** la partitura se sintetiza a audio; sin código/pesos confirmados.
+- **Dorfer et al. 2018:** usa imagen de partitura; sin enlace al modelo.
+
+## 7. Datos: PianoVAM
+
+- Hugging Face: `PianoVAM/PianoVAM_v1`. 107 grabaciones, video 1080p 60 fps, audio WAV 44.1 kHz, MIDI, TSV (`onset, key_offset, frame_offset, note, velocity`), Handskeleton (MediaPipe), Fingering. ~45 GB. **Licencia CC BY-NC 4.0** (no comercial).
+- Carpetas: `Audio/`, `Video/`, `MIDI/`, `TSV/`, `Handskeleton/`, `Fingering/`, `Fingering_GT/`, `metadata.json`. El nombre de grabación parece ser `YYYY-MM-DD_HH-MM-SS` (no confirmado como regla).
+- `metadata.json` define los splits: `train`, `valid`, `test`, `ext-train`, `special(blurry)`, `special(4hands)`. **No se verificó su estructura interna** (nombres de campo, esquinas del teclado).
+- Dominio: adultos, no niños; el cambio de dominio es un riesgo declarado.
+
+## 8. El notebook `Asistente_ritmo_piano.ipynb`
+
+Secciones: 1 instalación; 2 configuración (`MODO = "demo"` o `"pianovam"`, constantes de rejilla); 3 partitura como piano-roll y **simulación de errores**; 4 datos sintéticos; 5 extracción de características (audio, video, caché en Drive); 6 dataset de ventanas; 7 modelo `AsistenteRitmo`; 8 entrenamiento etapa 1; 9 evaluación y sensibilidad por rama; 10 reporte de errores con compás y tiempo; 11 fine-tuning (explicado, sin código); 12 pendientes.
+
+Decisiones de diseño que no son obvias:
+- **Errores simulados:** la partitura se fabrica alterando lo que realmente se tocó (agregada = se quita de la partitura; omitida = nota extra en la partitura; desviada = la partitura desplaza la nota 60–300 ms). Así las etiquetas son exactas. Se vuelven a sortear cada época. Limitación: más limpio que los errores de un niño real.
+- **Etiquetas de estado a lo largo de toda la duración de la nota.** Con solo el instante de inicio, ~99.9% de las celdas eran "sin nota" y la red habría colapsado. La desviación en ms sí se mide solo en el inicio (con máscara).
+- **Pérdida:** entropía cruzada ponderada (pesos ~ raíz de la razón de frecuencias, tope 30) + smooth L1 de la desviación enmascarada.
+- **Audio a 40 ms:** máximo de cada 4 pasos para no perder inicios de nota.
+- **Video a 25 fps:** se leen frames con `grab()` y se escogen por índice `round(k·fps/25)`.
+- **Sensibilidad por rama:** se pone en cero una rama en la prueba (no es un reentrenamiento).
+
+## 9. Estado y qué probé
+
+- **El código vive en `src/asistente/`** (el notebook original `Asistente_ritmo_piano.ipynb` queda como referencia explicada; `notebooks/Experimentos_colab.ipynb` es el notebook delgado que orquesta).
+- **Probado y ejecutado (CPU, torch 2.15):** modelo, pérdida, entrenamiento etapa 1, evaluación por grabación completa, reporte con compás y tiempo, barridos y registro. 31 pruebas con `pytest` (numpy + torch CPU).
+- **Detectores simulados calibrados:** en perfil adulto el simulador da F1 de frame de video ~0.907 (V2N publicado: 0.909) y F1 de onset de audio ~0.972 (CRNN publicada: 0.967). El simulador del notebook (`detector: simple`) daba 1.000 en ambos, y con él cualquier método parece perfecto.
+- **Primer resultado (E00, datos sintéticos):** con 15 épocas la GRU del notebook no supera a una regla fija sin aprendizaje; con 40 épocas sí la supera en F1 por celda. Ver `docs/EXPERIMENTOS.md`.
+- **No verificado:** modo `pianovam` y `pianovam_midi` de extremo a extremo (sin acceso a PianoVAM desde este entorno), `DetectorVideo`, campos de `metadata.json`, clave `reg_onset_output`.
+
+## 10. Pendientes (en orden)
+
+1. Correr `notebooks/Experimentos_colab.ipynb` en Colab con GPU (E00 y E01) y comparar con los números de CPU.
+2. **Completar `DetectorVideo`** en `src/asistente/pianovam.py` (rama `feature/adaptador-v2n`).
+3. Inspeccionar `metadata.json` de PianoVAM y ajustar `split_y_esquinas` (rama `feature/metadata-pianovam`).
+4. Confirmar `reg_onset_output` y medir el **desfase audio/video** (rama `feature/sincronizacion-av`); E06 mide cuánto importa.
+5. Correr `fuente: pianovam_midi` (notas reales + detectores simulados) y luego `fuente: pianovam` con pocas grabaciones.
+6. Correr E01-E07 y escribir las conclusiones en `docs/EXPERIMENTOS.md`.
+7. Decidir si se hace fine-tuning (solo si la etapa 1 deja margen).
+8. Lectura de la partitura de cada ejercicio (MIDI o MusicXML + BPM) y alineación si el estudiante se salta compases.
+9. Cuando haya permisos: grabaciones propias con su partitura para evaluar de verdad.
+
+## 11. Otros entregables ya hechos (en Claude, no en esta carpeta)
+
+- Documento "Transfer learning para el asistente de ritmo en piano" (modelos, estrategia, riesgos, guion de 5 minutos).
+- Documento "Guion de defensa: transfer learning en el asistente de ritmo".
+- Faltan por actualizar al diseño actual: el informe `Primera_Unidad_DL.md` (aún describe el diseño anterior de solo audio), el diagrama `arquitectura.png` y el seguimiento de rúbrica.
+
+## 12. Ramas y MLOps (Colab + GitHub)
+
+Pensado para un equipo de 5 personas, GPU solo en Colab y sin servidores propios. **Creado:** las ramas de 12.1, la estructura de 12.2, el CI, `nbstripout` (pre-commit), la configuración por YAML y el registro CSV. **No creado:** protección de `main` (se hace en GitHub), Weights & Biases, DVC, etiquetas de versión.
+
+### 12.1 Ramas
+
+| Rama | Para qué | Reglas |
+|---|---|---|
+| `main` | Versión estable y demostrable. | Protegida. Solo entra código por Pull Request con CI en verde. Cada entrega se etiqueta (`v0.1-demo`, `v0.2-pianovam`, `v1.0-entrega`). |
+| `develop` | Integración del trabajo del equipo. | Los Pull Requests de las ramas de trabajo apuntan aquí. Se fusiona a `main` cuando está probada. |
+| `feature/adaptador-v2n` | Pendiente 2: cargar V2N y devolver key hold. | Un responsable. Se prueba con un video corto antes de fusionar. |
+| `feature/metadata-pianovam` | Pendiente 3: splits y esquinas del teclado. | Incluye un script que imprime una entrada de `metadata.json`. |
+| `feature/sincronizacion-av` | Pendiente 4: desfase audio/video y clave `reg_onset_output`. | Guarda el desfase medido en un archivo de configuración. |
+| `feature/pipeline-pianovam` | Pendiente 5: extracción de características con caché. | No sube datos ni cachés al repositorio. |
+| `feature/modelo-gru` | Modelo, pérdida y entrenamiento etapa 1. | Debe superar la línea base definida en 12.4. |
+| `feature/finetuning` | Pendiente 6: etapa 2. | Solo si la etapa 1 deja margen de mejora. |
+| `feature/lectura-partitura` | Pendiente 7: MIDI o MusicXML + BPM, alineación. | Pruebas con un ejercicio pequeño de ejemplo. |
+| `exp/AAAA-MM-DD-idea` | Experimentos (tasas de aprendizaje, tamaño de la GRU, pesos de clase). | No se fusionan. Se conserva la rama y se registra el resultado (12.3). Si funciona, se rehace limpio en una `feature/`. |
+| `docs/informe`, `fix/descripcion` | Informe del curso y correcciones puntuales. | Ramas cortas, se borran al fusionar. |
+
+Convenciones: commits cortos en español con prefijo (`feat:`, `fix:`, `exp:`, `docs:`, `test:`); una rama por tarea; Pull Request con al menos una revisión de otro integrante.
+
+### 12.2 Estructura del repositorio
+
+```
+src/asistente/        # lógica: config, partitura, sintetico, datos, modelo, entrenamiento, metricas, reporte,
+                      #         linea_base, pianovam, registro, experimento (CLI), resumen (CLI)
+configs/              # base.yaml + un YAML por experimento (E00..E07) con pregunta e hipótesis
+notebooks/            # Experimentos_colab.ipynb: solo orquesta, importa de src/
+scripts/              # calibrar_detectores.py
+tests/                # pytest en CPU y sin datos
+registro/             # experimentos.csv: una fila por corrida (commit, configuración, métricas)
+docs/                 # EXPERIMENTOS.md (bitácora) y resultados/ (tablas generadas)
+.github/workflows/    # integración continua
+CLAUDE.md             # este documento
+```
+
+El notebook se mantiene delgado: la lógica vive en `src/` para que se pueda probar, revisar en Pull Requests y reutilizar en Colab o en local.
+
+### 12.3 Procesos MLOps que encajan con Colab + GitHub
+
+1. **Notebooks limpios en Git.** Usar `nbstripout` (hook de pre-commit) para no subir salidas ni contadores de ejecución; así los diffs son legibles.
+2. **Integración continua con GitHub Actions** (CPU, menos de 2 minutos): `ruff` para estilo, `pytest` con las pruebas de numpy (piano-roll, simulación de errores, etiquetas, métricas, reporte) y una verificación de que los notebooks no traen salidas. No entrena nada.
+3. **Reproducibilidad.** `requirements.txt` con versiones fijadas, semilla en el YAML del experimento, y registrar la versión de PyTorch y de la GPU de Colab. Cada corrida guarda el hash del commit.
+4. **Configuración por archivo.** Cada experimento es un YAML en `configs/`; el notebook recibe la ruta del YAML. Así un resultado se puede repetir con el mismo archivo y el mismo commit.
+5. **Seguimiento de experimentos.** Opción recomendada: Weights & Biases (plan gratuito académico) con el YAML, el hash del commit, las curvas y las métricas (F1 por clase, MAE en ms, sensibilidad por rama). Alternativa sin cuenta: un CSV `experimentos.csv` en Drive con una fila por corrida.
+6. **Datos y artefactos fuera de Git.** El repositorio guarda código y configuración. PianoVAM (CC BY-NC 4.0, ~45 GB) no se sube. En Drive: `asistente_ritmo/feats/` (características en caché), `checkpoints/` y `resultados/`. Anotar en un `MANIFEST.md` qué grabaciones y qué splits se usaron. DVC con Drive como almacenamiento es opcional y más complejo: solo si el equipo lo necesita.
+7. **Arranque en Colab.** Primera celda: leer el token de GitHub desde los *Secrets* de Colab (no pegarlo en el notebook), `git clone` o `git pull` de la rama indicada, `pip install -r requirements.txt` y `pip install -e .`, montar Drive y fijar la semilla.
+8. **Control del conjunto de prueba.** Los splits salen siempre de `metadata.json`, por grabación. El conjunto `test` solo se evalúa al cierre de cada hito, nunca para elegir hiperparámetros (eso es `valid`).
+9. **Versionado de modelos.** Cada checkpoint se nombra con fecha, rama y hash del commit y se guarda en Drive (o en Hugging Face Hub si se quiere compartir). Cada versión importante lleva una ficha corta (*model card*): datos usados, métricas, limitaciones (adultos, errores simulados) y licencias.
+10. **Lista de revisión de cada Pull Request:** CI en verde; métricas comparadas con la línea base; semilla y configuración incluidas; sin datos ni pesos en el commit; documentación actualizada si cambió una decisión de diseño.
+11. **Licencias y atribución.** PianoVAM es CC BY-NC (uso no comercial); los pesos de V2N son CC BY 4.0 (citar); revisar la licencia de la CRNN antes de redistribuir sus pesos.
+
+### 12.4 Línea base y criterio para fusionar
+- **Línea base mínima:** la misma GRU con la partitura como única entrada (sin video ni audio), y la sensibilidad por rama del notebook. Una rama de modelo solo se fusiona a `develop` si mejora la línea base en el conjunto `valid`.
+- **Hito `v0.1-demo`:** el notebook corre completo en modo demo (datos sintéticos) en Colab.
+- **Hito `v0.2-pianovam`:** extracción con V2N y CRNN sobre pocas grabaciones y entrenamiento real.
+- **Hito `v1.0-entrega`:** resultados con split de prueba, informe y demostración del reporte de errores con compás y tiempo.
+
+## 13. Notas para trabajar con el usuario
+
+- Prefiere explicaciones con analogías y ejemplos tangibles; está aprendiendo estos temas en clase, así que no asumir conceptos no vistos (transformers, convolución 1D).
+- Marcar siempre qué está verificado y qué no. No inventar APIs ni resultados.
+- No incluir datos de contacto ni cuentas personales en archivos del repositorio.
+
+## 14. Cómo se experimenta (resumen; detalle en `docs/EXPERIMENTOS.md`)
+
+- Una corrida: `python -m asistente.experimento configs/base.yaml --set modelo.oculto=256`.
+- Un barrido: `python -m asistente.experimento --barrido configs/E01_ablacion_ramas.yaml` (variantes × semillas; todas las variantes ven las mismas grabaciones y los mismos errores de valid gracias a `datos.semilla_datos`).
+- Tabla: `python -m asistente.resumen E01_ablacion_ramas --salida docs/resultados/E01_ablacion_ramas.md`.
+- Métrica para elegir: F1 macro (correcta, omitida, agregada) en valid. También F1 de avisos (lo que ve el estudiante) y MAE en notas desviadas comparado con predecir 0 ms. El conjunto test solo con `evaluacion.usar_test: true` al cierre de un hito.
+- Línea base sin aprendizaje: `modelo.tipo: regla`. Si una red no la supera, no aporta.
+
