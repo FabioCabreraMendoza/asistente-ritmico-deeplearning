@@ -333,7 +333,27 @@ Tabla: [`resultados/E07_cantidad_datos.md`](resultados/E07_cantidad_datos.md).
 3. **El detector simple infla los resultados en 0.09** (0.800 contra 0.714 con los mismos datos). Evaluar
    con él habría sobrestimado el modelo.
 
-<!-- E08 -->
+### E08 — Pulso del metrónomo como entrada
+
+Tabla: [`resultados/E08_pulso_metronomo.md`](resultados/E08_pulso_metronomo.md). La rama `pulso` añade 2
+valores por paso (el clic e inicio de compás, calculados desde el BPM y el compás de la partitura):
+entrada de 266.
+
+| Variante | F1 macro | F1 avisos | MAE desviadas (ms) | F1 macro con el pulso apagado |
+|---|---|---|---|---|
+| regla | 0.700 | 0.431 | 71.8 | - |
+| adulto, sin pulso (264) | 0.714 ± 0.018 | 0.400 ± 0.022 | 88.1 ± 3.7 | - |
+| adulto, con pulso (266) | 0.725 ± 0.027 | 0.405 ± 0.059 | 88.8 ± 1.1 | 0.731 |
+| niño, sin pulso | 0.608 ± 0.019 | 0.257 ± 0.018 | 58.9 ± 4.0 | - |
+| niño, con pulso | 0.608 ± 0.012 | 0.282 ± 0.014 | 62.0 ± 5.2 | 0.611 |
+
+1. **La hipótesis se rechaza: el pulso explícito no ayuda.** Las diferencias quedan dentro de la desviación
+   entre semillas, y al apagar el pulso en la evaluación el F1 no baja: la red no lo usa.
+2. **La razón:** en modo metrónomo, la partitura ya trae implícita la rejilla del pulso, porque cada nota
+   escrita cae exactamente sobre un tiempo o medio tiempo. El clic no le da información nueva.
+3. **Decisión:** se mantiene el diseño de 264 entradas. El asistente "se ajusta al ritmo" leyendo el BPM y
+   el compás de la partitura para dibujarla en la rejilla y para el reporte (compás y tiempo), no como
+   una entrada aparte de la red.
 
 ### E09 — Notas reales de PianoVAM (MIDI) con detectores simulados
 
@@ -371,7 +391,7 @@ valid (splits de `metadata.json`), recortadas a 180 s, perfil de detectores `pia
 | E05 | Cambio de dominio adulto → niño y cómo compensarlo | **hecho** |
 | E06 | Robustez al desfase audio/video | **hecho** |
 | E07 | Curva de aprendizaje (cuántas grabaciones) y detector simple vs calibrado | **hecho** |
-| E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | en curso |
+| E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | **hecho** |
 | E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | **hecho** |
 | E10 | Modelo recomendado (256 unidades, 80 épocas, aumento de desfase) contra la regla | en curso |
 
