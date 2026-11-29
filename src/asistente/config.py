@@ -37,8 +37,15 @@ class Datos:
 
 @dataclass
 class Simulacion:
-    """Errores simulados: la partitura se fabrica alterando lo que se tocó."""
+    """Errores simulados.
 
+    modo desde_tocado (notebook, el único posible con PianoVAM): la partitura se fabrica alterando lo que
+    se tocó; el jitter natural queda absorbido en la partitura.
+    modo desde_partitura (metrónomo, como en clase): la partitura con BPM y compás es la referencia y se
+    simula lo que toca el estudiante; el atraso respecto al clic sí se mide.
+    """
+
+    modo: str = "desde_tocado"
     p_omit: float = 0.08
     p_agr: float = 0.08
     p_desv: float = 0.15

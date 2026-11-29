@@ -16,3 +16,4 @@ variantes:
   adulto_aumentos_a_nino: {aumentos.ruido: 0.05, aumentos.escala_ganancia: 0.4, aumentos.apagar_rama_p: 0.2}
   mixto_a_nino: {datos.perfil_train: mixto}
   nino_a_nino_techo: {datos.perfil_train: nino}
+  regla_a_nino: {modelo.tipo: regla}

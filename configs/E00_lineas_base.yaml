@@ -8,6 +8,8 @@ hipotesis: >
   ver la ventana completa, debería corregir eso, pero solo si entrena lo suficiente. El
   posprocesado debería subir el F1 de avisos de ambos métodos, porque elimina falsos avisos cortos.
 base: base.yaml
+# Fijado al modo del notebook (la base pasó a modo metrónomo después de E00): así E00 se repite igual.
+comunes: {simulacion.modo: desde_tocado}
 semillas: [1, 2, 3]
 variantes:
   regla: {modelo.tipo: regla}

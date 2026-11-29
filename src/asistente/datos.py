@@ -9,8 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 from .config import Config
-from .partitura import etiquetas_completas, notas_a_roll, simular_partitura
-from .sintetico import desplazar, grabacion_sintetica
+from .partitura import etiquetas_completas, notas_a_roll, simular_interpretacion, simular_partitura
+from .sintetico import PERFILES, canales_pulso, desplazar, ejercicio_sintetico, grabacion_sintetica, simular_detectores
 
 SPLITS = ("train", "valid", "test")
 
@@ -28,17 +28,22 @@ def armar_grabaciones(cfg: Config) -> dict:
     """
     d = cfg.datos
     n = {"train": d.n_train, "valid": d.n_valid, "test": d.n_test}
+    metronomo = cfg.simulacion.modo == "desde_partitura"
+    if cfg.simulacion.modo not in ("desde_tocado", "desde_partitura"):
+        raise ValueError(f"simulacion.modo desconocido: {cfg.simulacion.modo}")
     if d.fuente == "sintetica":
+        crear = ejercicio_sintetico if metronomo else grabacion_sintetica
         out = {}
         for j, split in enumerate(SPLITS):
             rng = np.random.default_rng([d.semilla_datos, j])
             perfil = d.perfil_train if split == "train" else d.perfil_eval
             desfase = 0.0 if split == "train" else d.desfase_av_ms_eval
             out[split] = [
-                grabacion_sintetica(rng, i, d.dur_s, d.paso_s, _perfil_de(perfil, i), d.detector, desfase)
-                for i in range(n[split])
+                crear(rng, i, d.dur_s, d.paso_s, _perfil_de(perfil, i), d.detector, desfase) for i in range(n[split])
             ]
         return out
+    if metronomo:
+        raise ValueError("PianoVAM no tiene partitura ni metrónomo: usar simulacion.modo = desde_tocado")
     from . import pianovam  # importa dependencias pesadas solo si hacen falta
 
     if d.fuente == "pianovam_midi":
@@ -49,11 +54,24 @@ def armar_grabaciones(cfg: Config) -> dict:
 
 
 def preparar(g: dict, cfg: Config, rng: np.random.Generator, entrenamiento: bool):
-    """Sortea errores, arma la partitura y aplica los aumentos. -> X (T,264), estado, dev, mask."""
+    """Sortea errores y aplica los aumentos. -> X (T,264) (o (T,266) con pulso), estado, dev, mask.
+
+    desde_tocado: lo tocado y los detectores están fijos en `g`; se fabrica la partitura.
+    desde_partitura: la partitura está fija en `g`; se simulan lo tocado y los detectores.
+    """
     s, a, d = cfg.simulacion, cfg.aumentos, cfg.datos
-    partitura, ev = simular_partitura(g["tocadas"], rng, s.p_omit, s.p_agr, s.p_desv, s.desv_ms)
+    if "partitura" in g:  # modo metrónomo
+        pf = PERFILES[g["perfil"]]
+        partitura = g["partitura"]
+        tocadas, ev = simular_interpretacion(
+            partitura, rng, s.p_omit, s.p_agr, s.p_desv, s.desv_ms, pf.m_jitter_ms, pf.m_deriva_ms
+        )
+        V, A = simular_detectores(tocadas, g["T"], d.paso_s, rng, g["perfil"], g["detector"])
+        V = desplazar(V, int(round(g.get("desfase_av_ms", 0.0) / 1000.0 / d.paso_s)))
+    else:
+        partitura, ev = simular_partitura(g["tocadas"], rng, s.p_omit, s.p_agr, s.p_desv, s.desv_ms)
+        V, A = g["V"], g["A"]
     S, _ = notas_a_roll(partitura, g["T"], d.paso_s)
-    V, A = g["V"], g["A"]
     if entrenamiento:
         if a.desfase_av_ms:
             V = desplazar(V, int(round(rng.uniform(-a.desfase_av_ms, a.desfase_av_ms) / 1000.0 / d.paso_s)))
@@ -63,7 +81,10 @@ def preparar(g: dict, cfg: Config, rng: np.random.Generator, entrenamiento: bool
         if a.ruido:
             V = np.clip(V + rng.normal(0, a.ruido, V.shape), 0, 1)
             A = np.clip(A + rng.normal(0, a.ruido, A.shape), 0, 1)
-    X = np.concatenate([V, A, S], axis=1).astype(np.float32)
+    columnas = [V, A, S]
+    if "pulso" in cfg.modelo.entradas:
+        columnas.append(canales_pulso(g["T"], d.paso_s, g.get("bpm"), g.get("compas")))
+    X = np.concatenate(columnas, axis=1).astype(np.float32)
     est, dev, m = etiquetas_completas(ev, g["T"], d.paso_s)
     return X, est, dev, m
 

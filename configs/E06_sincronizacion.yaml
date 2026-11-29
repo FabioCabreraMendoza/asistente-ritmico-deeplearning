@@ -13,3 +13,4 @@ variantes:
   desfase80_sin_aumento: {datos.desfase_av_ms_eval: 80}
   desfase80_con_aumento: {datos.desfase_av_ms_eval: 80, aumentos.desfase_av_ms: 120}
   sincronizado_con_aumento: {aumentos.desfase_av_ms: 120}
+  regla_desfase80: {modelo.tipo: regla, datos.desfase_av_ms_eval: 80}

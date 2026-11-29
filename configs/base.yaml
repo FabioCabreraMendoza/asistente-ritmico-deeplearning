@@ -18,6 +18,7 @@ datos:
   salto: 25
 
 simulacion:
+  modo: desde_partitura      # desde_partitura (metrónomo, como en clase) | desde_tocado (notebook; único posible con PianoVAM)
   p_omit: 0.08
   p_agr: 0.08
   p_desv: 0.15

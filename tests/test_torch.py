@@ -89,3 +89,17 @@ def test_entrenamiento_de_punta_a_punta(tipo):
     ds = Ventanas(sp["test"], cfg, False, semilla=0)
     r = evaluar_completo(pred, ds.datos, cfg, "test")
     assert 0 <= r["test_f1_macro"] <= 1 and "test_f1_macro_sin_video" in r
+
+
+def test_modelo_con_rama_pulso():
+    m = AsistenteRitmo(C.Modelo(oculto=16, entradas=("video", "audio", "partitura", "pulso")))
+    est, _ = m(torch.randn(2, 50, 266))
+    assert est.shape == (2, 50, 88, 4)
+
+
+def test_entrenamiento_modo_metronomo_con_pulso():
+    cfg = cfg_chica(
+        **{"simulacion.modo": "desde_partitura", "modelo.entradas": ["video", "audio", "partitura", "pulso"]}
+    )
+    pred, historia, _ = entrenar(cfg, armar_grabaciones(cfg), registrar=lambda *_: None)
+    assert len(historia) == 2

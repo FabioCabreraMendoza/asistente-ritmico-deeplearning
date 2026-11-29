@@ -32,6 +32,9 @@ class Perfil:
     legato: tuple = (0.9, 0.9)  # fracción de la duración nominal que se sostiene la tecla
     p_acorde: float = 0.3  # intervalo de tercera o quinta sobre la melodía
     p_bajo: float = 0.0  # nota de mano izquierda al inicio de cada compás
+    # Modo metrónomo (simulacion.modo = desde_partitura): cómo se separa el estudiante del clic
+    m_jitter_ms: float = 12.0  # ruido de cada inicio respecto al clic
+    m_deriva_ms: float = 0.0  # deriva que se acumula y se corrige poco a poco (AR(1), coef. 0.8)
     # Detector de video (key hold)
     v_conf: tuple = (0.75, 0.98)
     v_perdida: float = 0.06
@@ -59,6 +62,8 @@ PERFILES = {
         legato=(0.55, 0.95),
         p_acorde=0.1,
         p_bajo=0.2,
+        m_jitter_ms=30.0,
+        m_deriva_ms=10.0,
         v_perdida=0.10,
         v_sd_ini=0.8,
         v_sd_fin=1.3,
@@ -93,6 +98,81 @@ def generar_interpretacion(rng: np.random.Generator, perfil: Perfil, dur_s: floa
             tempo = float(np.clip(tempo * np.exp(rng.normal(0, perfil.deriva_tempo)), 0.85, 1.15))
     notas = np.array(notas, dtype=np.float64).reshape(-1, 3)
     return notas[np.argsort(notas[:, 1], kind="stable")], bpm
+
+
+COMPASES = (2, 3, 4)  # pulsos por compás posibles en un ejercicio (2/4, 3/4, 4/4)
+
+
+def generar_ejercicio(rng: np.random.Generator, perfil: Perfil, dur_s: float = 60.0):
+    """Partitura de un ejercicio con metrónomo: notas exactamente en la rejilla del pulso.
+
+    Devuelve (partitura (N,3), bpm, pulsos_compas). La partitura trae el BPM y el compás, como en
+    clase: el asistente los lee de ahí (no los adivina del audio).
+    """
+    bpm = float(rng.uniform(*perfil.bpm))
+    compas = int(rng.choice(COMPASES))
+    beat = 60.0 / bpm
+    notas, n_pulso, pit = [], 0.0, int(rng.integers(55, 72))
+    while n_pulso * beat < dur_s - 2:
+        dur_p = float(rng.choice([0.5, 1, 1, 2]))
+        if np.floor(n_pulso / compas) != np.floor((n_pulso + dur_p - 1e-9) / compas):
+            dur_p = float(np.ceil(n_pulso / compas + 1e-9) * compas - n_pulso)  # no cruzar la barra
+        pit = int(np.clip(pit + int(rng.choice([-5, -2, -1, 0, 1, 2, 5])), 48, 84))
+        on, off = n_pulso * beat, (n_pulso + dur_p * 0.95) * beat
+        notas.append((pit, on, off))
+        if rng.random() < perfil.p_acorde:
+            notas.append((pit + int(rng.choice([4, 7])), on, off))
+        if perfil.p_bajo and n_pulso % compas == 0 and rng.random() < perfil.p_bajo:
+            notas.append((int(rng.integers(36, 48)), on, on + compas * beat * 0.95))
+        n_pulso += dur_p
+    notas = np.array(notas, dtype=np.float64).reshape(-1, 3)
+    return notas[np.argsort(notas[:, 1], kind="stable")], bpm, compas
+
+
+def canales_pulso(T: int, paso_s: float, bpm, compas) -> np.ndarray:
+    """(T, 2): 1 en el paso de cada clic del metrónomo y 1 en cada inicio de compás (el reloj empieza en 0 s)."""
+    P = np.zeros((T, 2), np.float32)
+    if not bpm:
+        return P  # sin partitura con tempo (p. ej. PianoVAM): canales en cero
+    t = np.arange(0, T * paso_s, 60.0 / bpm)
+    i = np.round(t / paso_s).astype(int)
+    ok = i < T
+    P[i[ok], 0] = 1.0
+    P[i[ok][np.arange(ok.sum()) % int(compas or 4) == 0], 1] = 1.0
+    return P
+
+
+def simular_detectores(notas, T, paso_s, rng, perfil: str, detector: str):
+    pf = PERFILES[perfil]
+    if detector == "simple":
+        return detectores_simples(notas, T, paso_s, rng)
+    if detector == "calibrado":
+        return video_calibrado(notas, T, paso_s, rng, pf), audio_calibrado(notas, T, paso_s, rng, pf)
+    raise ValueError(f"detector desconocido: {detector}")
+
+
+def ejercicio_sintetico(
+    rng,
+    idx: int,
+    dur_s: float = 60.0,
+    paso_s: float = 0.04,
+    perfil: str = "adulto",
+    detector: str = "calibrado",
+    desfase_av_ms: float = 0.0,
+):
+    """Grabación en modo metrónomo: solo se fija la partitura; lo tocado y los detectores se sortean en
+    `datos.preparar` (de nuevo en cada época de entrenamiento)."""
+    partitura, bpm, compas = generar_ejercicio(rng, PERFILES[perfil], dur_s)
+    return dict(
+        id=f"ejercicio_{perfil}_{idx}",
+        partitura=partitura,
+        T=int(round(dur_s / paso_s)),
+        bpm=bpm,
+        compas=compas,
+        perfil=perfil,
+        detector=detector,
+        desfase_av_ms=desfase_av_ms,
+    )
 
 
 def detectores_simples(notas, T, paso_s, rng):

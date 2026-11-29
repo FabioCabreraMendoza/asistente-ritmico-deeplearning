@@ -17,7 +17,7 @@ import torch
 import torch.nn as nn
 
 from .config import Modelo
-from .constantes import N_ENTRADA, N_TECLAS, RAMAS
+from .constantes import N_ENTRADA, N_PULSO, N_TECLAS, RAMAS
 
 
 class AsistenteRitmo(nn.Module):
@@ -27,11 +27,12 @@ class AsistenteRitmo(nn.Module):
         self.cfg = cfg
         h = cfg.oculto
         # Ablación de ramas: las entradas que no se usan se ponen en cero (la red no puede verlas).
-        mascara = torch.zeros(N_ENTRADA)
+        n_entrada = N_ENTRADA + (N_PULSO if "pulso" in cfg.entradas else 0)
+        mascara = torch.zeros(n_entrada)
         for rama in cfg.entradas:
             mascara[RAMAS[rama]] = 1.0
         self.register_buffer("mascara", mascara)
-        self.proy = nn.Sequential(nn.LayerNorm(N_ENTRADA), nn.Linear(N_ENTRADA, h), nn.ReLU(), nn.Dropout(cfg.dropout))
+        self.proy = nn.Sequential(nn.LayerNorm(n_entrada), nn.Linear(n_entrada, h), nn.ReLU(), nn.Dropout(cfg.dropout))
         if cfg.tipo in ("gru", "lstm"):
             rnn = nn.GRU if cfg.tipo == "gru" else nn.LSTM
             self.nucleo = rnn(
@@ -54,7 +55,7 @@ class AsistenteRitmo(nn.Module):
         self.cab_estado = nn.Linear(salida, N_TECLAS * 4)
         self.cab_dev = nn.Linear(salida, N_TECLAS)
 
-    def forward(self, x):  # x: (B, T, 264)
+    def forward(self, x):  # x: (B, T, 264), o (B, T, 266) con la rama "pulso"
         z = self.proy(x * self.mascara)
         h = self.nucleo(z)[0] if isinstance(self.nucleo, nn.RNNBase) else self.nucleo(z)
         b, t, _ = h.shape

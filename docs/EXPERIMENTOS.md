@@ -68,10 +68,30 @@ cuando existan.
 con detectores simulados calibrados. Permite entrenar con ritmo humano real antes de tener V2N listo.
 **No ejecutada todavía.**
 
+**D5. Modo metrónomo como base desde E01** (`simulacion.modo: desde_partitura`). Responde a cómo se
+practica en clase: con metrónomo a tempo lento, y con una partitura que trae el BPM y el compás. El
+asistente los lee de la partitura y se ajusta a ese ritmo. Por eso se invierte la simulación:
+
+- **Antes (`desde_tocado`, notebook):** se partía de lo tocado y se fabricaba la partitura. El jitter
+  natural del intérprete quedaba absorbido en la partitura y nunca se medía.
+- **Ahora (`desde_partitura`):** se parte de la partitura del ejercicio (notas exactas en la rejilla del
+  pulso, compás de 2/4, 3/4 o 4/4 y BPM dentro del rango del perfil) y se simula al estudiante. Cada inicio
+  se separa del clic por jitter más una deriva que se acumula y se corrige (AR(1)); los acordes comparten
+  la deriva. Encima se agregan los errores (omitida, agregada, desviada de 60 a 300 ms). Lo tocado y los
+  detectores se vuelven a sortear en cada época.
+- **Resultado:** ahora se mide de verdad el atraso respecto al clic. En valid, el 14 % de las notas
+  emparejadas se desvía al menos 50 ms en el perfil adulto y el 27 % en el perfil niño. Las suposiciones
+  (jitter de 12 ms en adulto; jitter de 30 ms más deriva de 10 ms en niño) están en `sintetico.PERFILES`.
+- **Reporte:** el compás del aviso sale de la partitura de cada ejercicio, ya no queda fijo en 4/4.
+- **Variante opcional:** el pulso del metrónomo como 2 entradas extra (`modelo.entradas` con `pulso`,
+  entrada de 266). Se evalúa en E08.
+- **Alcance:** PianoVAM no tiene partitura ni metrónomo, así que con datos reales sigue el modo
+  `desde_tocado`. E00 quedó fijado a ese modo en su YAML para poder repetirlo igual.
+
 ## Resultados
 
-Todos los resultados de esta sección son con **datos sintéticos** (perfil adulto, detector calibrado),
-en el conjunto valid (4 grabaciones de 60 s) y en CPU.
+Todos los resultados de esta sección son con **datos sintéticos** (detector calibrado), en el conjunto
+valid (4 grabaciones de 60 s) y en CPU. E00 usa el modo `desde_tocado`; desde E01, el modo metrónomo (D5).
 
 ### E00 — Líneas base
 
@@ -138,6 +158,7 @@ cada barrido). Línea base que hay que superar: regla_post3.
 | E05 | Cambio de dominio adulto → niño y cómo compensarlo | listo para correr |
 | E06 | Robustez al desfase audio/video | listo para correr |
 | E07 | Curva de aprendizaje (cuántas grabaciones) y detector simple vs calibrado | listo para correr |
+| E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | listo para correr |
 
 ## Limitaciones (para el informe)
 

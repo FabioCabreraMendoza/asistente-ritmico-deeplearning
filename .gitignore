@@ -16,3 +16,4 @@ checkpoints/
 *.wav
 *.mp4
 .env
+*.lock

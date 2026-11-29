@@ -201,3 +201,73 @@ def test_todos_los_barridos_son_validos():
         base = C.aplicar_cambios(C.leer_yaml("configs/base.yaml"), b.get("comunes") or {})
         for cambios in variantes_de_barrido(b).values():
             C.desde_dict(C.aplicar_cambios(base, cambios))
+
+
+# ------------------------------------------------------------------ modo metrónomo (desde_partitura)
+def test_ejercicio_en_rejilla_y_sin_cruzar_barras():
+    from asistente.sintetico import PERFILES, generar_ejercicio
+
+    rng = np.random.default_rng(0)
+    for _ in range(5):
+        part, bpm, compas = generar_ejercicio(rng, PERFILES["nino"], 30)
+        pulsos_ini = part[:, 1] * bpm / 60
+        pulsos_fin = part[:, 2] * bpm / 60
+        assert np.allclose(pulsos_ini * 2, np.round(pulsos_ini * 2))  # inicios en corcheas
+        assert compas in (2, 3, 4)
+        melodia = part[part[:, 0] >= 48]
+        barra_ini = np.floor(melodia[:, 1] * bpm / 60 / compas + 1e-9)
+        barra_fin = np.floor(melodia[:, 2] * bpm / 60 / compas - 1e-9)
+        assert (barra_ini == barra_fin).all() and (pulsos_fin > pulsos_ini).all()
+
+
+def test_simular_interpretacion_coherente():
+    from asistente.partitura import simular_interpretacion
+
+    rng = np.random.default_rng(2)
+    part = np.array([(60 + (i % 5), i * 0.5, i * 0.5 + 0.45) for i in range(300)], float)
+    toc, ev = simular_interpretacion(part, rng, p_omit=0.1, p_agr=0.1, p_desv=0.0, jitter_ms=20, deriva_ms=0)
+    tipos = ev[:, 0].astype(int)
+    assert len(toc) == (tipos == CORRECTA).sum() + (tipos == AGREGADA).sum()
+    dev = ev[tipos == CORRECTA, 3]
+    assert 14 < dev.std() < 26  # el jitter respecto al clic queda en la etiqueta
+    omitidas = ev[tipos == OMITIDA]
+    for _, p, on, _, _ in omitidas:  # una omitida no se tocó
+        assert not ((toc[:, 0] == p) & (np.abs(toc[:, 1] - on) < 0.01)).any()
+
+
+def test_acordes_comparten_la_deriva():
+    from asistente.partitura import simular_interpretacion
+
+    rng = np.random.default_rng(3)
+    part = np.array([(60, 1.0, 1.4), (64, 1.0, 1.4), (67, 1.0, 1.4)], float)
+    _, ev = simular_interpretacion(part, rng, 0, 0, 0, jitter_ms=0.0, deriva_ms=50.0)
+    assert np.allclose(ev[:, 3], ev[0, 3]) and abs(ev[0, 3]) > 0
+
+
+def test_canales_pulso():
+    from asistente.sintetico import canales_pulso
+
+    P = canales_pulso(100, 0.04, 60, 3)  # un clic por segundo = cada 25 pasos; compás cada 3 clics
+    assert np.nonzero(P[:, 0])[0].tolist() == [0, 25, 50, 75]
+    assert np.nonzero(P[:, 1])[0].tolist() == [0, 75]
+    assert canales_pulso(10, 0.04, None, None).sum() == 0
+
+
+def test_modo_metronomo_ventanas_y_pulso():
+    cfg = cfg_chica(
+        **{"simulacion.modo": "desde_partitura", "modelo.entradas": ["video", "audio", "partitura", "pulso"]}
+    )
+    sp = armar_grabaciones(cfg)
+    assert "partitura" in sp["train"][0] and sp["train"][0]["compas"] in (2, 3, 4)
+    tr = Ventanas(sp["train"], cfg, True, semilla=1)
+    X, est, _, _ = tr[0]
+    assert X.shape == (50, 266) and est.shape == (50, 88)
+    v0 = tr.datos[0][0][:, RAMAS["video"]].copy()
+    tr.nueva_epoca(1)
+    assert not np.array_equal(v0, tr.datos[0][0][:, RAMAS["video"]])  # lo tocado se vuelve a sortear
+
+
+def test_pianovam_no_admite_modo_metronomo():
+    cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "datos.fuente": "pianovam_midi"})
+    with pytest.raises(ValueError):
+        armar_grabaciones(cfg)

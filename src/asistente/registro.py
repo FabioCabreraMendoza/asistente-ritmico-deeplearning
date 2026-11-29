@@ -6,6 +6,7 @@ Así cualquier número de la bitácora se puede repetir: mismo commit + mismo YA
 from __future__ import annotations
 
 import csv
+import fcntl
 import json
 import subprocess
 from pathlib import Path
@@ -26,9 +27,16 @@ def commit_actual() -> tuple[str, bool]:
 
 
 def anotar(ruta_csv: str | Path, fila: dict):
-    """Agrega una fila. Si aparecen columnas nuevas, reescribe el archivo con la unión de columnas."""
+    """Agrega una fila. Si aparecen columnas nuevas, reescribe el archivo con la unión de columnas.
+    Usa un candado de archivo para que dos barridos en paralelo no se pisen filas."""
     ruta_csv = Path(ruta_csv)
     ruta_csv.parent.mkdir(parents=True, exist_ok=True)
+    with open(ruta_csv.with_suffix(".lock"), "w") as candado:
+        fcntl.flock(candado, fcntl.LOCK_EX)
+        _anotar(ruta_csv, fila)
+
+
+def _anotar(ruta_csv: Path, fila: dict):
     filas = leer(ruta_csv)
     filas.append(
         {k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list, tuple)) else v) for k, v in fila.items()}

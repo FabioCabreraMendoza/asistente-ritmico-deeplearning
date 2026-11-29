@@ -110,6 +110,7 @@ Decisiones de diseño que no son obvias:
 - **El código vive en `src/asistente/`** (el notebook original `Asistente_ritmo_piano.ipynb` queda como referencia explicada; `notebooks/Experimentos_colab.ipynb` es el notebook delgado que orquesta).
 - **Probado y ejecutado (CPU, torch 2.15):** modelo, pérdida, entrenamiento etapa 1, evaluación por grabación completa, reporte con compás y tiempo, barridos y registro. 31 pruebas con `pytest` (numpy + torch CPU).
 - **Detectores simulados calibrados:** en perfil adulto el simulador da F1 de frame de video ~0.907 (V2N publicado: 0.909) y F1 de onset de audio ~0.972 (CRNN publicada: 0.967). El simulador del notebook (`detector: simple`) daba 1.000 en ambos, y con él cualquier método parece perfecto.
+- **Modo metrónomo (base desde E01):** en clase se toca con metrónomo y la partitura trae BPM y compás; la simulación parte de la partitura y simula al estudiante (`simulacion.modo: desde_partitura`). PianoVAM sigue en `desde_tocado`. Ver D5 en `docs/EXPERIMENTOS.md`.
 - **Primer resultado (E00, datos sintéticos):** con 15 épocas la GRU del notebook no supera a una regla fija sin aprendizaje; con 40 épocas sí la supera en F1 por celda. Ver `docs/EXPERIMENTOS.md`.
 - **No verificado:** modo `pianovam` y `pianovam_midi` de extremo a extremo (sin acceso a PianoVAM desde este entorno), `DetectorVideo`, campos de `metadata.json`, clave `reg_onset_output`.
 

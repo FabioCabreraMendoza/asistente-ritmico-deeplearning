@@ -16,3 +16,4 @@ variantes:
   partitura_video: {modelo.entradas: [video, partitura]}
   partitura_audio: {modelo.entradas: [audio, partitura]}
   sin_partitura: {modelo.entradas: [video, audio]}
+  regla: {modelo.tipo: regla}

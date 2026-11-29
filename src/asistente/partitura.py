@@ -87,6 +87,60 @@ def simular_partitura(
     return partitura, eventos
 
 
+def simular_interpretacion(
+    partitura,
+    rng: np.random.Generator,
+    p_omit: float = 0.08,
+    p_agr: float = 0.08,
+    p_desv: float = 0.15,
+    desv_ms=(60.0, 300.0),
+    jitter_ms: float = 12.0,
+    deriva_ms: float = 0.0,
+    legato=(0.85, 1.0),
+):
+    """Modo metrónomo: la partitura (con BPM y compás) es la referencia y se simula lo que toca el estudiante.
+
+    - Cada inicio se separa del clic por jitter + una deriva que se acumula y se corrige (AR(1)); los
+      acordes comparten la deriva. La desviación real (incluido el jitter) queda en la etiqueta.
+    - Desviada: además se desplaza 60-300 ms. Omitida: no se toca. Agregada: se toca una nota que no
+      está en la partitura (cerca, en altura, de una escrita).
+    Devuelve (tocadas (N,3), eventos (E,5)) con el mismo formato que `simular_partitura`.
+    """
+    partitura = np.asarray(partitura, dtype=np.float64).reshape(-1, 3)
+    tocadas, eventos = [], []
+    deriva, t_previo = 0.0, None
+    for p, on, off in partitura:
+        if on != t_previo:
+            deriva = 0.8 * deriva + float(rng.normal(0, deriva_ms)) if deriva_ms else 0.0
+            t_previo = on
+        if rng.random() < p_omit:
+            eventos.append((2, p, on, 0.0, off - on))
+            continue
+        d = deriva + float(rng.normal(0, jitter_ms))
+        if rng.random() < p_desv:
+            d += float(rng.choice([-1, 1]) * rng.uniform(*desv_ms))
+        on_t = max(0.0, on + d / 1000.0)
+        dur = (off - on) * float(rng.uniform(*legato))
+        tocadas.append((p, on_t, on_t + dur))
+        eventos.append((1, p, on_t, (on_t - on) * 1000.0, dur))
+    escritas = [tuple(n) for n in partitura]
+    for _ in range(int(round(p_agr * len(partitura))) if len(partitura) else 0):
+        for _intento in range(10):
+            p0, on0, off0 = partitura[rng.integers(len(partitura))]
+            p1 = int(p0) + int(rng.choice(SALTOS_OMITIDA))
+            if not (LA0 <= p1 < LA0 + N_TECLAS):
+                continue
+            if _se_solapa(escritas, p1, on0, off0) or _se_solapa(tocadas, p1, on0, off0):
+                continue
+            on1 = max(0.0, on0 + float(rng.normal(0, jitter_ms)) / 1000.0)
+            tocadas.append((p1, on1, on1 + (off0 - on0)))
+            eventos.append((3, p1, on1, 0.0, off0 - on0))
+            break
+    tocadas = np.array(sorted(tocadas, key=lambda n: n[1]), dtype=np.float64).reshape(-1, 3)
+    eventos = np.array(sorted(eventos, key=lambda e: e[2]), dtype=np.float64).reshape(-1, 5)
+    return tocadas, eventos
+
+
 def etiquetas_completas(eventos, T: int, paso_s: float = 0.04):
     """Etiquetas por paso y tecla.
 

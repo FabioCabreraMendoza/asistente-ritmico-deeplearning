@@ -1,0 +1,17 @@
+experimento: E08_pulso_metronomo
+pregunta: >
+  En clase se toca con metrónomo y la partitura trae BPM y compás. ¿Ayuda darle a la red el pulso
+  del metrónomo como entrada explícita (2 canales: clic e inicio de compás), además de las 264?
+hipotesis: >
+  Ayuda poco en omitida/agregada (la partitura ya marca dónde caen las notas), pero puede ayudar en
+  la desviación: el clic es una referencia de tiempo exacta que no depende de que la nota esté en la
+  partitura. Con perfil niño (más deriva respecto al clic) la ganancia debería ser mayor.
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla}
+  sin_pulso: {}
+  con_pulso: {modelo.entradas: [video, audio, partitura, pulso]}
+  nino_sin_pulso: {datos.perfil_train: nino, datos.perfil_eval: nino}
+  nino_con_pulso: {datos.perfil_train: nino, datos.perfil_eval: nino, modelo.entradas: [video, audio, partitura, pulso]}
