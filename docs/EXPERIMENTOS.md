@@ -128,7 +128,7 @@ valid (4 grabaciones de 60 s) y en CPU. E00 usa el modo `desde_tocado`; desde E0
 
 Configuración: `configs/E00_lineas_base.yaml`. Tabla completa: [`resultados/E00_lineas_base.md`](resultados/E00_lineas_base.md).
 
-Commit `dd62d3a`, 3 semillas, media ± desviación estándar. "post3" = posprocesado que solo avisa
+Commit `9de34c5`, 3 semillas, media ± desviación estándar. "post3" = posprocesado que solo avisa
 omitida/agregada si el tramo dura al menos 3 pasos (120 ms); no cambia el F1 por celda, solo los avisos.
 La regla es determinista: sus 3 semillas dan lo mismo, por construcción.
 
