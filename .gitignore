@@ -5,7 +5,7 @@ __pycache__/
 .ruff_cache/
 .ipynb_checkpoints/
 # Datos, cachés y pesos: nunca al repositorio (PianoVAM es CC BY-NC y pesa ~45 GB)
-resultados/
+/resultados/
 datos/
 feats/
 checkpoints/
