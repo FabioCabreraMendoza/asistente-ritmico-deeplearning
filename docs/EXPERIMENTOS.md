@@ -177,25 +177,212 @@ Sensibilidad por rama (F1 macro al apagar una entrada en la evaluación):
 **Decisión:** a partir de E01, base de 40 épocas y posprocesado de 3 pasos (ya puesto en `comunes` de
 cada barrido). Línea base que hay que superar: regla_post3.
 
-## Experimentos planificados
+### Nota sobre los commits del registro
+
+Las filas de E01 a E10 citan varios commits: `5ac49f4`, `1fde4ac`, `5720f19` y los de las filas parciales
+del registro. Entre esos commits solo cambiaron el registro, la documentación y el código de PianoVAM (D6,
+D7). El código que usan los experimentos sintéticos es idéntico en todos, así que cualquiera de ellos
+reproduce los números. E09 corre con `1fde4ac`, o posterior.
+
+### E01 — Ablación de ramas (modo metrónomo)
+
+Tabla: [`resultados/E01_ablacion_ramas.md`](resultados/E01_ablacion_ramas.md). 40 épocas, posprocesado de
+3 pasos, 3 semillas. Cada variante se **reentrena** sin la rama, no solo se apaga en la evaluación.
+
+| Variante | F1 macro | F1 omitida | F1 agregada | F1 avisos | MAE desviadas (ms) |
+|---|---|---|---|---|---|
+| regla | 0.700 | 0.513 | 0.667 | **0.431** | **71.8** |
+| completo (video + audio + partitura) | **0.714 ± 0.018** | 0.656 ± 0.019 | 0.565 ± 0.040 | 0.400 ± 0.022 | 88.1 ± 3.7 |
+| partitura + video | 0.713 ± 0.015 | 0.640 ± 0.027 | 0.577 ± 0.023 | 0.403 ± 0.014 | 89.9 ± 2.4 |
+| partitura + audio | 0.353 ± 0.009 | 0.190 ± 0.045 | 0.035 ± 0.042 | 0.040 ± 0.030 | 107.3 ± 9.2 |
+| solo partitura (línea base 12.4) | 0.349 ± 0.003 | 0.193 ± 0.013 | 0.004 ± 0.006 | 0.032 ± 0.002 | 114.5 ± 4.7 |
+| sin partitura (video + audio) | 0.425 ± 0.012 | **0.047 ± 0.009** | 0.360 ± 0.035 | 0.086 ± 0.020 | 153.9 ± 3.4 |
+
+1. **Sin partitura, la red no puede detectar omisiones** (F1 0.047): no sabe qué debía sonar. Es la
+   evidencia experimental del requisito del profesor: la entrada tiene que incluir lo que se toca y lo que
+   debería tocarse.
+2. **Toda la red se apoya en el video.** Partitura + video rinde igual que el modelo completo (0.713
+   contra 0.714). **El audio, tal como entra hoy, no aporta**, ni siquiera en la desviación en ms
+   (90 contra 88 ms), cuando se esperaba que la ayudara por su resolución de 10 ms. Posible causa: el
+   inicio de audio es un pulso de 1 paso entre 88 teclas, una señal muy escasa frente al video, que marca
+   toda la duración de la nota. Es una línea de mejora (por ejemplo, ensanchar el pulso de audio o darle
+   su propia proyección antes de juntarlo con el resto).
+3. Solo partitura (la línea base mínima de 12.4) da 0.349: cualquier variante con video la supera con
+   holgura.
+4. **En modo metrónomo, la GRU del notebook (128 unidades, 40 épocas) apenas empata con la regla.** En
+   E03 se ve que es por falta de capacidad y de entrenamiento.
+
+### E02 — Arquitectura del núcleo temporal
+
+Tabla: [`resultados/E02_arquitectura.md`](resultados/E02_arquitectura.md).
+
+| Núcleo | F1 macro | F1 avisos | MAE desviadas (ms) | Parámetros |
+|---|---|---|---|---|
+| MLP (sin contexto) | 0.682 ± 0.010 | 0.311 ± 0.013 | 131.4 ± 1.8 | 107 720 |
+| GRU causal (unidireccional) | 0.677 ± 0.015 | 0.327 ± 0.021 | 101.6 ± 1.4 | 190 280 |
+| **GRU bidireccional** | **0.714 ± 0.018** | **0.400 ± 0.022** | **88.1 ± 3.7** | 345 672 |
+| LSTM bidireccional | 0.676 ± 0.013 | 0.344 ± 0.016 | 95.3 ± 5.7 | 411 720 |
+| GRU bidireccional, 2 capas | 0.651 ± 0.012 | 0.328 ± 0.017 | 88.2 ± 3.9 | 642 120 |
+
+1. **La GRU bidireccional es la mejor elección**, y es la que justificamos en el diseño. La LSTM, con más
+   parámetros, rinde peor con el mismo presupuesto de 40 épocas: aprende más lento.
+2. **Avisar en vivo cuesta.** Una GRU causal, que permitiría avisar nota por nota, pierde 0.037 de F1 macro,
+   0.07 de F1 de avisos y 14 ms de precisión. Por eso es razonable avisar al terminar cada ventana de 2 s.
+3. **La memoria importa sobre todo para la desviación:** el MLP mide la desviación un 50 % peor (131
+   contra 88 ms). Confirma lo visto en E00.
+4. Dos capas no ayudan con 12 grabaciones: más profundidad sin más datos no rinde.
+
+### E03 — Tasa de aprendizaje × tamaño oculto
+
+Tabla: [`resultados/E03_hiperparametros.md`](resultados/E03_hiperparametros.md). 2 semillas por celda.
+F1 macro (F1 de avisos entre paréntesis):
+
+| lr \ oculto | 64 | 128 | 256 |
+|---|---|---|---|
+| 3e-4 | 0.416 (0.094) | 0.673 (0.319) | 0.745 (0.431) |
+| **1e-3** | 0.670 (0.338) | 0.724 (0.400) | **0.784 (0.438)** |
+| 3e-3 | 0.686 (0.321) | 0.746 (0.379) | 0.777 (**0.462**) |
+
+1. **Más unidades ayudan siempre:** 256 > 128 > 64 con cualquier lr. Con 256 unidades y lr 1e-3, la GRU
+   supera a la regla (0.700 / 0.431) en F1 macro y en avisos.
+2. lr 3e-4 es demasiado lenta para 40 épocas; 3e-3 rinde parecido a 1e-3 y algo mejor en avisos, pero es
+   menos estable (con 128 unidades, una semilla tuvo su mejor época en la 26).
+3. **El entrenamiento está corto:** en casi todas las celdas, la mejor época está entre la 35 y la 40.
+4. La desviación en ms sigue entre 84 y 100 ms, por encima de la regla (72 ms).
+
+### E04 — Pérdida: desbalance y peso de la desviación
+
+Tabla: [`resultados/E04_perdida.md`](resultados/E04_perdida.md).
+
+| Variante | F1 macro | F1 omitida | F1 agregada | F1 avisos | MAE desviadas (ms) |
+|---|---|---|---|---|---|
+| pesos raíz (notebook) | 0.714 ± 0.018 | 0.656 ± 0.019 | 0.565 ± 0.040 | 0.400 ± 0.022 | 88.1 ± 3.7 |
+| **sin pesos** | **0.344 ± 0.046** | 0.142 ± 0.130 | **0.000 ± 0.000** | 0.099 ± 0.023 | 95.8 ± 3.1 |
+| pesos inversos | 0.716 ± 0.012 | 0.716 ± 0.043 | 0.531 ± 0.018 | 0.328 ± 0.009 | 85.3 ± 2.2 |
+| focal γ=2 | 0.725 ± 0.023 | 0.686 ± 0.030 | 0.569 ± 0.038 | 0.393 ± 0.013 | 85.0 ± 3.2 |
+| lam_dev = 3 | 0.691 ± 0.013 | 0.650 ± 0.024 | 0.501 ± 0.021 | 0.376 ± 0.042 | 84.2 ± 0.5 |
+| lam_dev = 0.3 | **0.746 ± 0.018** | 0.685 ± 0.002 | 0.631 ± 0.052 | 0.396 ± 0.020 | 98.0 ± 2.7 |
+
+1. **Sin pesos de clase la red colapsa:** nunca predice "agregada" (F1 0.000). La ponderación del notebook
+   era necesaria.
+2. Pesos inversos y pérdida focal rinden como los pesos de raíz, dentro del ruido entre semillas. Los
+   inversos suben el recall de omitida pero generan más falsos avisos (F1 de avisos 0.328).
+3. **El peso de la desviación es un compromiso:** subirlo (3) mejora poco los ms (88 → 84) y baja el F1;
+   bajarlo (0.3) sube el F1 (0.746) y empeora los ms (98). **Ningún peso baja de ~84 ms**: el problema no
+   es cuánto pesa la pérdida, sino cómo está formulada la salida de desviación (ver propuestas al final).
+
+### E05 — Cambio de dominio adulto → niño
+
+Tabla: [`resultados/E05_adaptacion_dominio.md`](resultados/E05_adaptacion_dominio.md). Evaluación
+siempre con el perfil niño (simulado, D2).
+
+| Entrenamiento | F1 macro | F1 avisos | MAE desviadas (ms) |
+|---|---|---|---|
+| adulto | 0.544 ± 0.018 | 0.307 ± 0.004 | 64.5 ± 2.5 |
+| adulto + aumentos (ruido, ganancia, apagar ramas) | 0.548 ± 0.012 | 0.264 ± 0.008 | 67.9 ± 1.2 |
+| **mixto (mitad adulto, mitad niño)** | **0.600 ± 0.029** | 0.294 ± 0.010 | **58.7 ± 4.1** |
+| niño (techo) | 0.608 ± 0.019 | 0.257 ± 0.018 | 58.9 ± 4.0 |
+| regla | 0.613 | 0.297 | 78.2 |
+
+1. **El cambio de dominio duele:** la misma GRU pasa de 0.714 (evaluada en adulto, E01) a 0.544 en niño.
+2. **Los aumentos genéricos no lo compensan** (0.548). **Mezclar datos parecidos al dominio de destino sí:**
+   el entrenamiento mixto llega a 0.600, casi el techo (0.608).
+3. La regla resiste mejor el cambio (0.613) porque no aprendió supuestos del dominio adulto. La GRU solo
+   la iguala cuando ve datos de niño.
+4. **Implicación para el proyecto:** PianoVAM (adultos) no basta. Hacen falta grabaciones de estudiantes,
+   aunque sean pocas, para mezclarlas en el entrenamiento (pendiente 9). Recordatorio: el perfil niño es
+   una suposición, no una medición.
+
+### E06 — Desfase audio/video
+
+Tabla: [`resultados/E06_sincronizacion.md`](resultados/E06_sincronizacion.md). Desfase fijo de 80 ms (2 pasos)
+del video respecto al audio en valid.
+
+| Variante | F1 macro | F1 avisos | MAE desviadas (ms) |
+|---|---|---|---|
+| sincronizado | 0.714 ± 0.018 | 0.400 ± 0.022 | 88.1 ± 3.7 |
+| desfase 80 ms, sin aumento | 0.676 ± 0.017 | 0.281 ± 0.005 | 92.8 ± 1.8 |
+| desfase 80 ms, con aumento (desfases aleatorios de ±120 ms) | 0.697 ± 0.021 | 0.310 ± 0.014 | 94.8 ± 3.6 |
+| sincronizado, con aumento | 0.721 ± 0.021 | 0.393 ± 0.017 | 94.2 ± 2.6 |
+| regla, desfase 80 ms | 0.625 | 0.307 | 71.8 |
+
+1. **Un desfase de 80 ms cuesta 0.04 de F1 macro y 0.12 de F1 de avisos.** Medir el desfase real
+   (pendiente 4) antes de confiar en los resultados con PianoVAM no es opcional.
+2. **El aumento con desfases aleatorios recupera la mitad de la caída y no cuesta nada con datos
+   sincronizados** (0.721 contra 0.714). Se deja activado en el modelo recomendado (E10).
+3. **Con desfase, la red supera claramente a la regla** (0.676 contra 0.625). Una regla depende de que las
+   señales estén alineadas; la red aprende a tolerar el corrimiento.
+
+### E07 — Cantidad de datos y detector simple
+
+Tabla: [`resultados/E07_cantidad_datos.md`](resultados/E07_cantidad_datos.md).
+
+| Grabaciones de entrenamiento | F1 macro | F1 avisos | MAE desviadas (ms) |
+|---|---|---|---|
+| 3 | 0.472 ± 0.030 | 0.138 ± 0.011 | 121.7 ± 6.0 |
+| 6 (lo previsto para PianoVAM en el notebook) | 0.645 ± 0.019 | 0.297 ± 0.022 | 107.5 ± 4.2 |
+| 12 | 0.714 ± 0.018 | 0.400 ± 0.022 | 88.1 ± 3.7 |
+| **24** | **0.783 ± 0.011** | **0.483 ± 0.008** | **71.4 ± 6.5** |
+| 12, detector simple del notebook | 0.800 ± 0.007 | 0.469 ± 0.029 | 84.8 ± 3.2 |
+
+1. **Más datos es la palanca más grande** y la curva todavía no se aplana: de 12 a 24 grabaciones se gana
+   0.07 de F1 macro, y el error en notas desviadas baja a 71 ms, al nivel de la regla (72). Es la única
+   variante que alcanza a la regla en ms.
+2. **Para PianoVAM, 6 grabaciones de entrenamiento (lo previsto en el notebook) son muy pocas.** Conviene
+   procesar las 53 de train, y considerar las 28 de ext-train.
+3. **El detector simple infla los resultados en 0.09** (0.800 contra 0.714 con los mismos datos). Evaluar
+   con él habría sobrestimado el modelo.
+
+<!-- E08 -->
+
+### E09 — Notas reales de PianoVAM (MIDI) con detectores simulados
+
+Tabla: [`resultados/E09_pianovam_midi.md`](resultados/E09_pianovam_midi.md). 6 grabaciones de train y 2 de
+valid (splits de `metadata.json`), recortadas a 180 s, perfil de detectores `pianovam` (D7), modo
+`desde_tocado`, 40 épocas.
+
+| Variante | F1 macro | F1 avisos | MAE desviadas (ms) |
+|---|---|---|---|
+| **regla** | **0.602** | 0.304 | **103.6** |
+| regla, posprocesado de 3 pasos | 0.602 | 0.221 | 103.6 |
+| MLP | 0.538 ± 0.008 | 0.250 ± 0.005 | 174.1 ± 1.0 |
+| GRU (128 unidades) | 0.585 ± 0.008 | **0.325 ± 0.006** | 135.4 ± 1.2 |
+| GRU, posprocesado de 3 pasos | 0.585 ± 0.008 | 0.237 ± 0.001 | 135.4 ± 1.2 |
+
+1. **Con interpretaciones humanas reales, todo es más difícil** (notas cortas y densas): la regla baja de
+   0.700 a 0.602 y la GRU de 0.714 a 0.585.
+2. **Con 6 grabaciones, la GRU de 128 unidades no supera a la regla** en F1 macro ni en ms; solo gana un
+   poco en avisos. Es coherente con E03 (falta capacidad) y E07 (faltan datos).
+3. **Se confirmó la hipótesis del posprocesado:** el mínimo de 3 pasos, que en ejercicios lentos casi
+   duplicaba el F1 de avisos, aquí lo empeora (0.325 → 0.237 en la GRU), porque borra notas cortas reales.
+   **El posprocesado depende del dominio y hay que elegirlo por separado para PianoVAM y para la clase.**
+
+<!-- E10 -->
+
+## Estado de los experimentos
 
 | ID | Pregunta | Estado |
 |---|---|---|
 | E00 | Líneas base: regla vs GRU del notebook vs 40 épocas vs MLP | **hecho** (arriba) |
-| E01 | ¿Qué aporta cada entrada? ¿Hace falta la partitura en la entrada? | listo para correr |
-| E02 | MLP vs GRU causal vs GRU bi vs LSTM vs 2 capas | listo para correr |
-| E03 | Rejilla lr × tamaño oculto | listo para correr |
-| E04 | Pesos de clase, pérdida focal, peso de la desviación | listo para correr |
-| E05 | Cambio de dominio adulto → niño y cómo compensarlo | listo para correr |
-| E06 | Robustez al desfase audio/video | listo para correr |
-| E07 | Curva de aprendizaje (cuántas grabaciones) y detector simple vs calibrado | listo para correr |
-| E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | listo para correr |
-| E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | listo para correr |
+| E01 | ¿Qué aporta cada entrada? ¿Hace falta la partitura en la entrada? | **hecho** |
+| E02 | MLP vs GRU causal vs GRU bi vs LSTM vs 2 capas | **hecho** |
+| E03 | Rejilla lr × tamaño oculto | **hecho** |
+| E04 | Pesos de clase, pérdida focal, peso de la desviación | **hecho** |
+| E05 | Cambio de dominio adulto → niño y cómo compensarlo | **hecho** |
+| E06 | Robustez al desfase audio/video | **hecho** |
+| E07 | Curva de aprendizaje (cuántas grabaciones) y detector simple vs calibrado | **hecho** |
+| E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | en curso |
+| E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | **hecho** |
+| E10 | Modelo recomendado (256 unidades, 80 épocas, aumento de desfase) contra la regla | en curso |
 
 ## Limitaciones (para el informe)
 
 - Datos sintéticos y errores simulados: más limpios que los de un niño real.
-- La partitura se fabrica a partir de lo tocado, así que el jitter natural del intérprete queda absorbido
-  en la partitura y no se mide como desviación.
+- En modo `desde_tocado` (E00, E09 y todo PianoVAM) la partitura se fabrica a partir de lo tocado, así que
+  el jitter natural del intérprete queda absorbido en la partitura. El modo metrónomo (D5) lo corrige para
+  los ejercicios sintéticos.
 - Tempo fijo; si el estudiante se salta compases, el reporte de compás se desfasa.
-- Nada de esto se ha evaluado todavía con V2N y la CRNN reales.
+- Nada de esto se ha evaluado todavía con V2N y la CRNN reales: las salidas de los detectores son simuladas
+  (calibradas con el F1 publicado, D1 y D7).
+- valid tiene solo 4 grabaciones sintéticas (o 2 de PianoVAM): diferencias menores que ~2 desviaciones
+  estándar entre semillas no se deben tomar como mejoras.
