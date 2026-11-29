@@ -73,6 +73,11 @@ PERFILES = {
         a_perdida=0.05,
         a_sd_ms=12.0,
     ),
+    # Detectores simulados para notas REALES de PianoVAM (fuente pianovam_midi). Las notas de PianoVAM
+    # son mucho más cortas (mediana 0.06-0.18 s) que las de los ejercicios, y con el perfil adulto el
+    # video simulado daba F1 ~0.82 en vez de 0.909 (el bordes pesan más en notas cortas). Recalibrado
+    # sobre 8 grabaciones reales (180 s cada una) para acercarse a lo publicado EN PianoVAM.
+    "pianovam": Perfil(v_sd_ini=0.18, v_sd_fin=0.3, v_perdida=0.045, v_vecina=0.08, a_perdida=0.045),
 }
 
 

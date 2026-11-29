@@ -1,0 +1,26 @@
+experimento: E09_pianovam_midi
+pregunta: >
+  Con interpretaciones humanas REALES (notas del MIDI de PianoVAM; detectores simulados calibrados en
+  PianoVAM: video 0.905, audio 0.970), ¿la GRU sigue superando a la regla? ¿Sirve el posprocesado de
+  3 pasos con notas tan cortas (mediana 0.06-0.18 s)?
+hipotesis: >
+  Más difícil que los ejercicios: notas cortas y densas (3-12 notas/s), acordes y rango amplio. La
+  GRU debería ganar más a la regla que en E00, porque los bordes pesan más. El posprocesado de 3
+  pasos debería EMPEORAR los avisos aquí: borra notas cortas reales. Modo desde_tocado (PianoVAM no
+  tiene partitura ni metrónomo).
+base: base.yaml
+comunes:
+  datos.fuente: pianovam_midi
+  simulacion.modo: desde_tocado
+  datos.n_train: 6
+  datos.n_valid: 2
+  datos.n_test: 2
+  datos.max_dur_s: 180
+  entrenamiento.epocas: 40
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla}
+  regla_post3: {modelo.tipo: regla, evaluacion.min_pasos_aviso: 3}
+  mlp: {modelo.tipo: mlp}
+  gru: {}
+  gru_post3: {evaluacion.min_pasos_aviso: 3}

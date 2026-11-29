@@ -32,6 +32,9 @@ class Datos:
     ventana: int = 50  # pasos por ventana (2 s)
     salto: int = 25  # pasos entre ventanas (1 s)
     desfase_av_ms_eval: float = 0.0  # desfase fijo audio/video en valid/test (sincronización imperfecta)
+    niveles: tuple = ()  # PianoVAM: filtrar por P1_skill, p. ej. [Beginner] (lo más parecido a un estudiante)
+    usar_ext_train: bool = False  # PianoVAM: sumar el split ext-train al entrenamiento
+    max_dur_s: float = 0.0  # PianoVAM: recortar cada grabación a sus primeros N s (0 = completa)
     raiz: str = "/content/drive/MyDrive/asistente_ritmo"  # caché de características (modo pianovam)
 
 

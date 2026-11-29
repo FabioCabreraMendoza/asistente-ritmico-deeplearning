@@ -1,9 +1,17 @@
 """PianoVAM: lectura de grabaciones y extracción de características con los detectores congelados.
 
-Código pasado del notebook. NADA de este módulo se ha ejecutado contra PianoVAM real todavía:
-- `split_y_esquinas` asume nombres de campo de metadata.json (pendiente 3, rama feature/metadata-pianovam).
+Verificado contra el dataset real (29 de noviembre de 2026):
+- `metadata.json` es un dict {"0": {...}, ..., "106": {...}}. Cada entrada tiene `record_time` (el
+  nombre de la grabación, p. ej. "2024-02-14_19-10-09"), `split` (train 53, valid 9, test 9,
+  ext-train 28, special(blurry) 7, special(4hands) 1), `P1_skill` (Beginner 10, Intermediate 27,
+  Advanced 70), `P1_age` (20-29 o 30-39: no hay niños) y las esquinas del teclado como TEXTO
+  "x, y" en `Point_LT`, `Point_RT`, `Point_RB`, `Point_LB` (en el notebook se pasaban sin convertir
+  y `cv2.getPerspectiveTransform` habría fallado).
+- Archivos: `MIDI/<record_time>.mid`, `Audio/`, `Video/`, `TSV/`, `Handskeleton/`, `Fingering/`.
+
+Sin verificar todavía:
 - `DetectorVideo` está sin completar (pendiente 2, rama feature/adaptador-v2n).
-- La clave 'reg_onset_output' de la CRNN está sin confirmar (pendiente 4, rama feature/sincronizacion-av).
+- La clave 'reg_onset_output' de la CRNN (pendiente 4, rama feature/sincronizacion-av).
 
 Fuentes:
 - `pianovam`: video y audio reales por V2N y la CRNN (feature extraction, se guarda en caché).
@@ -48,14 +56,39 @@ def entradas_metadata(meta):
     return list(meta.values()) if isinstance(meta, dict) else list(meta)
 
 
-def split_y_esquinas(meta, id_):
-    # COMPLETAR: imprime una entrada de metadata.json y ajusta los nombres de campo.
+ESQUINAS = ("Point_LT", "Point_RT", "Point_RB", "Point_LB")  # sup-izq, sup-der, inf-der, inf-izq
+
+
+def _punto(texto) -> list:
+    """'121, 355' -> [121.0, 355.0] (también acepta listas por si cambia el formato)."""
+    if isinstance(texto, str):
+        return [float(v) for v in texto.split(",")]
+    return [float(v) for v in texto]
+
+
+def entrada_de(meta, id_) -> dict | None:
     for e in entradas_metadata(meta):
-        if isinstance(e, dict) and id_ in [str(v) for v in e.values()]:
-            split = next((v for k, v in e.items() if "split" in k.lower()), None)
-            esq = [e[k] for k in ("Point_LT", "Point_RT", "Point_RB", "Point_LB") if k in e]
-            return split, (esq if len(esq) == 4 else None)
-    return None, None
+        if isinstance(e, dict) and e.get("record_time") == id_:
+            return e
+    return None
+
+
+def split_y_esquinas(meta, id_):
+    """(split, esquinas (4,2) en píxeles del video 1080p, o None si faltan)."""
+    e = entrada_de(meta, id_)
+    if e is None:
+        return None, None
+    if not all(e.get(k) for k in ESQUINAS):
+        return e.get("split"), None
+    return e.get("split"), [_punto(e[k]) for k in ESQUINAS]
+
+
+def resumen_metadata(meta) -> dict:
+    """Conteos por split, nivel y edad (sin nombres de los pianistas)."""
+    from collections import Counter
+
+    E = entradas_metadata(meta)
+    return {k: dict(Counter(str(e.get(k)) for e in E)) for k in ("split", "P1_skill", "P1_age", "performance_method")}
 
 
 # --------------------------------------------------------------------------------- notas
@@ -132,28 +165,51 @@ def features_video(video_path, esquinas, detector):
 
 # --------------------------------------------------------------------------------- fuentes
 def _elegir(cfg: Config, n: dict, requiere=("MIDI",)):
+    """Elige grabaciones por split de metadata.json (por grabación, nunca por ventana).
+    `datos.niveles` filtra por P1_skill (p. ej. [Beginner]); `train` puede sumar `ext-train` si se pide."""
     idx, meta = indexar_pianovam(), leer_metadata()
-    print("Ejemplo de entrada de metadata.json:", entradas_metadata(meta)[0])
+    print("PianoVAM:", resumen_metadata(meta))
+    niveles = set(cfg.datos.niveles)
+    origen = {
+        "train": {"train"} | ({"ext-train"} if cfg.datos.usar_ext_train else set()),
+        "valid": {"valid"},
+        "test": {"test"},
+    }
     elegidas = {s: [] for s in n}
     for id_, rutas in sorted(idx.items()):
         if not all(c in rutas for c in requiere):
             continue
+        e = entrada_de(meta, id_)
+        if e is None or (niveles and e.get("P1_skill") not in niveles):
+            continue
         split, esq = split_y_esquinas(meta, id_)
-        if split in elegidas and len(elegidas[split]) < n[split]:
-            elegidas[split].append((id_, rutas, esq))
+        for destino, fuentes in origen.items():
+            if split in fuentes and destino in elegidas and len(elegidas[destino]) < n[destino]:
+                elegidas[destino].append((id_, rutas, esq))
+    for s_, lista in elegidas.items():
+        print(f"  {s_}: {len(lista)} grabaciones")
     return elegidas
+
+
+def _recortar(notas: np.ndarray, max_dur_s: float) -> np.ndarray:
+    """Se queda con las notas que empiezan antes de max_dur_s (0 = sin recorte)."""
+    if not max_dur_s:
+        return notas
+    notas = notas[notas[:, 1] < max_dur_s].copy()
+    notas[:, 2] = np.minimum(notas[:, 2], max_dur_s)
+    return notas
 
 
 def grabaciones_midi_con_detectores_simulados(cfg: Config, n: dict) -> dict:
     from huggingface_hub import hf_hub_download
 
-    d, pf = cfg.datos, PERFILES["adulto"]
+    d, pf = cfg.datos, PERFILES["pianovam"]
     out = {}
     for j, (split, lista) in enumerate(_elegir(cfg, n).items()):
         rng = np.random.default_rng([d.semilla_datos, 10 + j])
         out[split] = []
         for id_, rutas, _ in lista:
-            notas = notas_desde_midi(hf_hub_download(REPO, rutas["MIDI"], repo_type="dataset"))
+            notas = _recortar(notas_desde_midi(hf_hub_download(REPO, rutas["MIDI"], repo_type="dataset")), d.max_dur_s)
             T = int(np.ceil((notas[:, 2].max() + 1.0) / d.paso_s))
             V, A = video_calibrado(notas, T, d.paso_s, rng, pf), audio_calibrado(notas, T, d.paso_s, rng, pf)
             if split != "train":
