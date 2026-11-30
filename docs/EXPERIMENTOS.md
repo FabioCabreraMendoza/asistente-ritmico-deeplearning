@@ -401,6 +401,54 @@ posprocesado de 3 pasos. 3 semillas.
 4. **La paciencia de 15 fue corta:** una semilla en adulto se detuvo en la época 33 (mejor época 18) y eso
    explica la desviación alta (±0.052). En `configs/recomendado.yaml` queda en 25.
 
+### E11 — Reformular la salida de desviación
+
+Tabla: [`resultados/E11_salida_desviacion.md`](resultados/E11_salida_desviacion.md). Configuración de E10
+(256 unidades, 80 épocas, paciencia 25, aumento de desfase), evaluada en adulto. Diseño 2×2: **formato** de
+la salida (regresión con smooth L1, o clasificación en 41 intervalos de 20 ms entre -400 y +400 ms con
+etiqueta suave) × **ancla** (la desviación se etiqueta y se lee en el inicio tocado, o en el inicio escrito
+en la partitura). La regla se evalúa con las dos anclas.
+
+**Corrección durante el experimento:** en la primera corrida, con ancla en la partitura, el aviso de desviación
+se descartaba si en el paso exacto del inicio escrito se predecía "omitida". Una nota tardía todavía no suena
+en ese paso y parece omitida, así que se perdían los avisos de "tarde": la regla daba F1 0.00 en "tarde" y
+0.85 en "temprano". Se corrigió (commit `ff3b742`): ahora se descarta solo si se predice "omitida" en la
+mayor parte de la duración escrita. Se repitieron las variantes ancladas en la partitura. El F1 por celda y
+la MAE salieron idénticos a la primera corrida (el entrenamiento es reproducible); solo cambiaron los
+avisos. Las filas viejas quedan en el registro, pero la tabla usa las nuevas.
+
+| Variante | F1 macro | F1 avisos | Aviso tarde / temprano | MAE desviadas (ms) |
+|---|---|---|---|---|
+| regla, ancla tocada | 0.700 | 0.431 | 0.57 / 0.00 | 71.8 |
+| regla, ancla en la partitura | 0.700 | 0.537 | 0.80 / 0.76 | **32.1** |
+| regresión, ancla tocada (E10) | 0.813 ± 0.006 | 0.487 ± 0.020 | 0.47 / 0.18 | 77.9 ± 7.0 |
+| **regresión, ancla en la partitura** | **0.834 ± 0.004** | 0.640 ± 0.039 | 0.68 / 0.58 | 87.0 ± 10.8 |
+| intervalos, ancla tocada | 0.788 ± 0.014 | 0.481 ± 0.007 | 0.42 / 0.11 | 57.9 ± 0.5 |
+| intervalos, ancla en la partitura | 0.796 ± 0.001 | 0.638 ± 0.008 | 0.84 / 0.78 | 50.5 ± 8.2 |
+| **híbrido: estado de la regresión con ancla en la partitura + ms de la regla** | **0.834 ± 0.004** | **0.722 ± 0.003** | **0.87 / 0.85** | **32.1** |
+| híbrido con la red de intervalos | 0.796 ± 0.001 | 0.652 ± 0.010 | 0.87 / 0.83 | 32.1 |
+
+1. **El ancla es lo que más pesa, como se esperaba.** Leer la desviación en el inicio escrito, que la red ve
+   exacto en su entrada, sube el F1 de avisos de 0.487 a 0.640 en la red y de 0.431 a 0.537 en la regla.
+   La regla mide los ms mucho mejor (72 → 32 ms) porque deja de depender de en qué paso cae el pico de
+   audio. Además, la red con ancla en la partitura también mejora el F1 por celda (0.813 → 0.834): la
+   etiqueta de desviación, ahora en una posición fija y conocida, es más fácil de aprender y ayuda a la
+   red completa.
+2. **Los intervalos mejoran los ms de la red** (78 → 58 y 87 → 50 ms) y reparten mejor los avisos entre
+   tarde y temprano, pero **cuestan F1 por celda** (-0.02 a -0.04). La cabeza de intervalos tiene 41 veces
+   más salidas y compite por la capacidad de la red.
+3. **Ni con intervalos la red mide los ms mejor que la regla anclada en la partitura** (50 contra 32 ms).
+   Tiene sentido: la regla mide directamente la distancia entre el inicio escrito y el pico de audio, que
+   tiene una resolución de 10 ms antes de llevarse a la rejilla. La red, en cambio, estima la distancia a
+   partir de una rejilla de 40 ms.
+4. **La mejor combinación es el híbrido:** la red decide *qué pasó* con cada nota (correcta, omitida o
+   agregada, donde le gana con claridad a la regla) y una medición explícita decide *cuántos ms*. Logra F1
+   macro 0.834, F1 de avisos 0.722 y 32 ms. Frente al modelo recomendado de E10 (0.787 / 0.458 / 83 ms), es
+   la mayor mejora de toda la bitácora. **Lección: aprender el juicio, medir lo que se puede medir.**
+5. Limitaciones: valid en adulto y con datos sintéticos. El híbrido depende de que el audio marque bien los
+   inicios; con un desfase audio/video sin corregir (E06), la medición de ms se correría. Falta probarlo en
+   el perfil niño y con PianoVAM (`pianovam_midi`).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -411,6 +459,8 @@ posprocesado de 3 pasos. 3 semillas.
   - Métricas pensadas en lo que ve el estudiante (avisos, ms en notas desviadas).
   - Once barridos registrados con commit, configuración y semillas.
 - **Qué se aprendió:**
+  0. (E11) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
+     explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora.
   1. La partitura es imprescindible (E01): respalda el requisito del profesor.
   2. La GRU bidireccional es la mejor opción del curso (E02), pero necesita capacidad (E03), entrenamiento
      (E00, E03) y pesos de clase (E04). Con la configuración del notebook ni siquiera superaba a una regla.
@@ -421,13 +471,14 @@ posprocesado de 3 pasos. 3 semillas.
      audio (E10).
   5. Los posprocesados dependen del dominio (E00 contra E09).
   6. El pulso explícito no hace falta: la partitura ya trae el ritmo (E08).
-- **Punto débil abierto:** la desviación en ms. En adulto, la regla todavía mide mejor (72 contra 83 ms).
+- **Punto débil abierto (hasta E10):** la desviación en ms; en adulto la regla medía mejor (72 contra 83 ms).
+  **E11 lo resuelve** anclando la desviación en la partitura y midiendo los ms con la regla dentro de un
+  híbrido: F1 macro 0.834, F1 de avisos 0.722 y 32 ms.
 
 ## Propuestas de mejora (siguientes experimentos)
 
-1. **Reformular la salida de desviación:** predecirla solo en los inicios de la partitura, y como
-   clasificación por intervalos (por ejemplo, de 20 ms entre -300 y +300) en lugar de regresión. E04 mostró
-   que no es un problema del peso de la pérdida.
+1. ~~Reformular la salida de desviación~~ **hecho en E11.** Siguiente paso: llevar el híbrido al reporte del
+   estudiante, y probarlo en el perfil niño (entrenamiento mixto) y con `pianovam_midi`.
 2. **Rama de audio propia:** ensanchar el pulso de inicio (±1 paso) o proyectar el audio por separado antes
    de juntarlo, para que la red lo use aunque el video esté sincronizado (E01 contra E10).
 3. **PianoVAM con todas las grabaciones de train** (y ext-train, que trae 8 de principiantes) usando
@@ -451,6 +502,7 @@ posprocesado de 3 pasos. 3 semillas.
 | E08 | ¿Ayuda darle a la red el pulso del metrónomo como entrada? | **hecho** |
 | E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | **hecho** |
 | E10 | Modelo recomendado (256 unidades, 80 épocas, aumento de desfase) contra la regla | **hecho** |
+| E11 | Salida de desviación: regresión o intervalos × ancla tocada o en la partitura, más el híbrido | **hecho** |
 
 ## Limitaciones (para el informe)
 

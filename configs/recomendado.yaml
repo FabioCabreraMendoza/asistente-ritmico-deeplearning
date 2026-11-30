@@ -1,4 +1,4 @@
-# Configuración recomendada tras E00-E10 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
+# Configuración recomendada tras E00-E11 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
 # Cada cambio respecto a base.yaml cita el experimento que lo justifica (docs/EXPERIMENTOS.md).
 nombre: recomendado
 semilla: 7
@@ -16,6 +16,9 @@ modelo:
   bidireccional: true
   oculto: 256                # E03: 256 > 128 > 64 con cualquier lr
   entradas: [video, audio, partitura]   # E01: la partitura es imprescindible; E08: el pulso no aporta
+  salida_dev: regresion      # E11: los intervalos bajan los ms de la red pero cuestan F1; con el híbrido no hacen falta
+  ancla_dev: partitura       # E11: la desviación se lee en el inicio escrito (F1 macro 0.813 -> 0.834).
+  #                            Para los ms usar las métricas valid_hibrido_* (estado de la red + ms de la regla).
 entrenamiento:
   epocas: 80
   lr: 1.0e-3                 # E03
