@@ -149,4 +149,5 @@ def test_correr_agrega_metricas_del_hibrido(tmp_path):
 
     cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura"})
     f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
-    assert np.isfinite(f["valid_hibrido_mae_desv_ms"]) and "valid_hibrido_f1_avisos" in f
+    # en 8 s puede no haber notas desviadas >= 50 ms (mae_desv_ms = nan a propósito): se usa la MAE total
+    assert np.isfinite(f["valid_hibrido_mae_ms"]) and "valid_hibrido_f1_avisos" in f
