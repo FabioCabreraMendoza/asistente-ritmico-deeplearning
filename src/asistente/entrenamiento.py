@@ -15,7 +15,7 @@ from .config import Config
 from .constantes import CLASES, RAMAS, UNIDAD_DEV_MS
 from .datos import Ventanas
 from .linea_base import predecir_regla
-from .metricas import avisos, emparejar_avisos, f1_macro, f1_por_clase, inicios_partitura, mae_ms
+from .metricas import avisos, emparejar_avisos, f1_macro, f1_por_clase, mae_ms
 from .modelo import AsistenteRitmo
 
 
@@ -117,9 +117,9 @@ def evaluar(predictor, datos: list, cfg: Config, apagar=()) -> dict:
         Y.append(est.ravel()), P.append(e_pred.ravel())
         DP.append(d_pred.ravel()), DR.append(dev.ravel()), M.append(m.ravel())
         # la tecla se marca con el número de grabación para no emparejar avisos de grabaciones distintas
-        ini = inicios_partitura(X[:, RAMAS["partitura"]]) if cfg.modelo.ancla_dev == "partitura" else None
+        S = X[:, RAMAS["partitura"]] if cfg.modelo.ancla_dev == "partitura" else None
         av_p += [
-            (t, r * 1000 + k, i) for t, k, i in avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp, inicios=ini)
+            (t, r * 1000 + k, i) for t, k, i in avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp, partitura=S)
         ]
         av_r += [(t, r * 1000 + k, i) for t, k, i in avisos(est, dev * UNIDAD_DEV_MS, tol, mask_inicio=m)]
     f1 = f1_por_clase(np.concatenate(Y), np.concatenate(P))
@@ -154,6 +154,19 @@ def predictor_regla(cfg: Config):
         for rama in apagar:
             X[:, RAMAS[rama]] = 0
         return predecir_regla(X, cfg.datos.paso_s, ancla=cfg.modelo.ancla_dev)
+
+    return f
+
+
+def predictor_hibrido(predictor, cfg: Config):
+    """Estado de la red + desviación medida por la regla (pico de audio más cercano al inicio escrito).
+    Solo tiene sentido con ancla_dev=partitura (E11)."""
+    regla = predictor_regla(cfg)
+
+    def f(X, apagar=()):
+        estado, _ = predictor(X, apagar)
+        _, dev = regla(X, apagar)
+        return estado, dev
 
     return f
 

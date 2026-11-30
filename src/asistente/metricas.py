@@ -52,14 +52,16 @@ def _largo_tramo(estado, i, k):
     return n
 
 
-def avisos(estado, dev_ms, tol_ms: float = 50.0, mask_inicio=None, min_pasos: int = 1, inicios=None):
+def avisos(estado, dev_ms, tol_ms: float = 50.0, mask_inicio=None, min_pasos: int = 1, partitura=None):
     """Lista de avisos (tipo, tecla, paso) a partir de un mapa de estados (T,88) y desviaciones en ms.
 
     Omitida/agregada: se avisa en el primer paso de cada tramo de al menos `min_pasos` pasos
     (posprocesado: los tramos de 1-2 pasos suelen ser bordes de notas, no errores). Desviación: en el
     inicio de cada tramo 'correcta' (o en `mask_inicio` si se da, para las etiquetas reales) si
-    |dev| >= tol_ms. Con `inicios` (T,88 booleano: inicios escritos en la partitura, ancla_dev=partitura)
-    la desviación predicha se lee en esos pasos, salvo donde se predice 'omitida'.
+    |dev| >= tol_ms. Con `partitura` (T,88, piano-roll de la partitura; ancla_dev=partitura) la desviación
+    predicha se lee en los inicios escritos, salvo si se predice 'omitida' en la mayor parte de la
+    duración escrita de esa nota. (No basta con mirar el paso del inicio: si la nota llega tarde, en ese
+    paso todavía no se toca y parece omitida.)
     """
     estado = np.asarray(estado)
     out = []
@@ -73,11 +75,14 @@ def avisos(estado, dev_ms, tol_ms: float = 50.0, mask_inicio=None, min_pasos: in
             out.append(("omitida", int(k), int(i)))
         elif c == AGREGADA:
             out.append(("agregada", int(k), int(i)))
-        elif c == CORRECTA and mask_inicio is None and inicios is None and abs(dev_ms[i, k]) >= tol_ms:
+        elif c == CORRECTA and mask_inicio is None and partitura is None and abs(dev_ms[i, k]) >= tol_ms:
             out.append(("tarde" if dev_ms[i, k] > 0 else "temprano", int(k), int(i)))
-    if inicios is not None and mask_inicio is None:
-        for i, k in zip(*np.nonzero(np.asarray(inicios))):
-            if estado[i, k] != OMITIDA and abs(dev_ms[i, k]) >= tol_ms:
+    if partitura is not None and mask_inicio is None:
+        escrito = np.asarray(partitura) > 0.5
+        for i, k in zip(*np.nonzero(inicios_partitura(escrito))):
+            largo = _largo_tramo(escrito, i, k)
+            omitida = (estado[i : i + largo, k] == OMITIDA).mean()
+            if omitida < 0.5 and abs(dev_ms[i, k]) >= tol_ms:
                 out.append(("tarde" if dev_ms[i, k] > 0 else "temprano", int(k), int(i)))
     if mask_inicio is not None:
         for i, k in zip(*np.nonzero(np.asarray(mask_inicio) > 0)):

@@ -288,17 +288,19 @@ def test_etiqueta_desviacion_ancla_partitura():
 def test_avisos_leidos_en_inicios_de_partitura():
     from asistente.metricas import inicios_partitura
 
-    S = np.zeros((20, 88))
-    S[5:10, 3] = 1
-    S[12:15, 4] = 1
-    ini = inicios_partitura(S)
-    assert np.argwhere(ini).tolist() == [[5, 3], [12, 4]]
-    est = np.zeros((20, 88), int)
-    est[12:15, 4] = OMITIDA
-    dev = np.zeros((20, 88))
-    dev[5, 3], dev[12, 4] = 90.0, 90.0
-    av = avisos(est, dev, 50, inicios=ini)
-    assert ("tarde", 3, 5) in av and not any(t == "tarde" and k == 4 for t, k, _ in av)  # omitida: sin aviso
+    S = np.zeros((30, 88))
+    S[5:15, 3] = 1  # nota tardía: escrita en 5, tocada en 8
+    S[18:25, 4] = 1  # nota omitida
+    assert np.argwhere(inicios_partitura(S)).tolist() == [[5, 3], [18, 4]]
+    est = np.zeros((30, 88), int)
+    est[5:8, 3] = OMITIDA  # en los primeros pasos la tardía parece omitida...
+    est[8:18, 3] = CORRECTA  # ...pero la mayor parte de su duración escrita se toca
+    est[18:25, 4] = OMITIDA
+    dev = np.zeros((30, 88))
+    dev[5, 3], dev[18, 4] = 120.0, 90.0
+    av = avisos(est, dev, 50, partitura=S)
+    assert ("tarde", 3, 5) in av  # el error corregido: antes este aviso se perdía
+    assert not any(t in ("tarde", "temprano") and k == 4 for t, k, _ in av)  # omitida: sin aviso de desviación
 
 
 def test_regla_escribe_desviacion_en_el_ancla():

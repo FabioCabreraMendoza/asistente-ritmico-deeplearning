@@ -68,6 +68,12 @@ def correr(
         dispositivo=info["dispositivo"],
     )
     fila.update(evaluar_completo(pred, info["ds_va"].datos, cfg, "valid"))
+    if cfg.modelo.ancla_dev == "partitura" and cfg.modelo.tipo != "regla":
+        from .entrenamiento import evaluar, predictor_hibrido
+
+        hib = evaluar(predictor_hibrido(pred, cfg), info["ds_va"].datos, cfg)
+        claves = ("f1_avisos", "mae_desv_ms", "mae_ms", "f1_aviso_tarde", "f1_aviso_temprano")
+        fila.update({f"valid_hibrido_{k}": hib[k] for k in claves})
     if cfg.evaluacion.usar_test:
         from .datos import Ventanas
 

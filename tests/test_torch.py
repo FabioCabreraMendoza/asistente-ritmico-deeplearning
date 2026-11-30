@@ -142,3 +142,11 @@ def test_entrenamiento_con_salida_y_ancla(salida, ancla):
     ds = Ventanas(sp["test"], cfg, False, semilla=0)
     r = evaluar_completo(pred, ds.datos, cfg, "test")
     assert len(historia) == 2 and np.isfinite(r["test_mae_ms"])
+
+
+def test_correr_agrega_metricas_del_hibrido(tmp_path):
+    from asistente.experimento import correr
+
+    cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura"})
+    f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
+    assert np.isfinite(f["valid_hibrido_mae_desv_ms"]) and "valid_hibrido_f1_avisos" in f
