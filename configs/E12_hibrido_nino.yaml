@@ -1,0 +1,24 @@
+experimento: E12_hibrido_nino
+pregunta: >
+  ¿El híbrido de E11 (la red decide el estado de cada nota y la regla mide los ms en el inicio escrito)
+  sigue siendo lo mejor en el perfil niño, que es el dominio de destino?
+hipotesis: >
+  El ancla en la partitura debería ayudar igual que en adulto. Los ms de la regla dependen de que el
+  audio marque bien los inicios; en niño el audio es más débil (D2: ataques suaves, más inicios
+  perdidos), así que la medición de la regla puede empeorar más que la de la red. Si pasa, el híbrido
+  pierde parte de su ventaja en ms, aunque debería mantenerla en avisos.
+base: base.yaml
+comunes:
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+  datos.perfil_train: mixto
+  datos.perfil_eval: nino
+semillas: [1, 2, 3]
+variantes:
+  regla_tocado: {modelo.tipo: regla}
+  regla_partitura: {modelo.tipo: regla, modelo.ancla_dev: partitura}
+  regresion_tocado: {}
+  regresion_partitura: {modelo.ancla_dev: partitura}
