@@ -74,6 +74,16 @@ class Modelo:
     capas: int = 1
     dropout: float = 0.2
     entradas: tuple = ("video", "audio", "partitura")
+    # Salida de desviación (E11):
+    #   salida_dev: regresion (un número por tecla y paso; smooth L1) | intervalos (clasificación en
+    #               intervalos de dev_paso_ms entre -dev_max_ms y +dev_max_ms; el valor es el promedio
+    #               ponderado por las probabilidades)
+    #   ancla_dev:  tocado (la desviación se mide en el inicio de la nota tocada, que la red tiene que
+    #               ubicar) | partitura (se mide en el inicio escrito, que la red ve exacto en su entrada)
+    salida_dev: str = "regresion"
+    ancla_dev: str = "tocado"
+    dev_max_ms: float = 400.0
+    dev_paso_ms: float = 20.0
 
 
 @dataclass

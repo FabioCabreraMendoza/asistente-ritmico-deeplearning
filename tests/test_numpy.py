@@ -271,3 +271,42 @@ def test_pianovam_no_admite_modo_metronomo():
     cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "datos.fuente": "pianovam_midi"})
     with pytest.raises(ValueError):
         armar_grabaciones(cfg)
+
+
+# ------------------------------------------------------------------ desviación anclada en la partitura (E11)
+def test_etiqueta_desviacion_ancla_partitura():
+    ev = np.array([(CORRECTA, 60, 0.52, 120.0, 0.4)])  # tocada en 0.52 s, 120 ms tarde -> escrita en 0.40 s
+    k = 60 - LA0
+    _, dev_t, m_t = etiquetas_completas(ev, 40, ancla="tocado")
+    _, dev_p, m_p = etiquetas_completas(ev, 40, ancla="partitura")
+    assert m_t[13, k] == 1 and m_p[10, k] == 1 and m_t.sum() == m_p.sum() == 1
+    assert dev_t[13, k] == dev_p[10, k] == pytest.approx(1.2)
+    with pytest.raises(ValueError):
+        etiquetas_completas(ev, 40, ancla="otra")
+
+
+def test_avisos_leidos_en_inicios_de_partitura():
+    from asistente.metricas import inicios_partitura
+
+    S = np.zeros((20, 88))
+    S[5:10, 3] = 1
+    S[12:15, 4] = 1
+    ini = inicios_partitura(S)
+    assert np.argwhere(ini).tolist() == [[5, 3], [12, 4]]
+    est = np.zeros((20, 88), int)
+    est[12:15, 4] = OMITIDA
+    dev = np.zeros((20, 88))
+    dev[5, 3], dev[12, 4] = 90.0, 90.0
+    av = avisos(est, dev, 50, inicios=ini)
+    assert ("tarde", 3, 5) in av and not any(t == "tarde" and k == 4 for t, k, _ in av)  # omitida: sin aviso
+
+
+def test_regla_escribe_desviacion_en_el_ancla():
+    X = np.zeros((30, 264), np.float32)
+    k = 10
+    X[5:12, RAMAS["partitura"].start + k] = 1  # escrita en el paso 5
+    X[8:15, RAMAS["video"].start + k] = 1
+    X[8, RAMAS["audio"].start + k] = 0.9  # tocada en el paso 8 (120 ms tarde)
+    _, d_t = predecir_regla(X, ancla="tocado")
+    _, d_p = predecir_regla(X, ancla="partitura")
+    assert d_t[8, k] == pytest.approx(1.2) and d_p[5, k] == pytest.approx(1.2)

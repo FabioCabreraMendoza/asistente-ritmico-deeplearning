@@ -141,13 +141,17 @@ def simular_interpretacion(
     return tocadas, eventos
 
 
-def etiquetas_completas(eventos, T: int, paso_s: float = 0.04):
+def etiquetas_completas(eventos, T: int, paso_s: float = 0.04, ancla: str = "tocado"):
     """Etiquetas por paso y tecla.
 
     estado (T,88) entero: el estado cubre toda la duración de la nota (si solo se marcara el inicio,
     ~99.9 % de las celdas serían 'sin nota' y la red colapsaría).
-    dev (T,88) en unidades de 100 ms y mask (T,88): solo en el inicio de notas emparejadas.
+    dev (T,88) en unidades de 100 ms y mask (T,88): solo en el inicio de notas emparejadas. Con
+    ancla="tocado" (notebook) va en el inicio de la nota tocada; con ancla="partitura", en el inicio
+    escrito (inicio tocado - desviación), que la red ve exacto en la rama de partitura.
     """
+    if ancla not in ("tocado", "partitura"):
+        raise ValueError(f"ancla desconocida: {ancla}")
     estado = np.zeros((T, N_TECLAS), np.int64)
     dev = np.zeros((T, N_TECLAS), np.float32)
     mask = np.zeros((T, N_TECLAS), np.float32)
@@ -157,6 +161,8 @@ def etiquetas_completas(eventos, T: int, paso_s: float = 0.04):
             i1 = min(T, max(i + 1, int(round((t + dur) / paso_s))))
             estado[i:i1, k] = int(tipo)
             if int(tipo) == CORRECTA:
-                dev[i, k] = d / UNIDAD_DEV_MS
-                mask[i, k] = 1.0
+                j = i if ancla == "tocado" else int(round((t - d / 1000.0) / paso_s))
+                if 0 <= j < T:
+                    dev[j, k] = d / UNIDAD_DEV_MS
+                    mask[j, k] = 1.0
     return estado, dev, mask

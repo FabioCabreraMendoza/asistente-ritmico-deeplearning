@@ -103,3 +103,42 @@ def test_entrenamiento_modo_metronomo_con_pulso():
     )
     pred, historia, _ = entrenar(cfg, armar_grabaciones(cfg), registrar=lambda *_: None)
     assert len(historia) == 2
+
+
+# ------------------------------------------------------------------ salida de desviación por intervalos (E11)
+def test_objetivo_intervalos_recupera_el_valor():
+    from asistente.entrenamiento import objetivo_intervalos
+
+    centros = torch.arange(-400, 401, 20.0) / 100
+    dev = torch.tensor([1.2, 1.3, -0.07, 9.0])  # 120, 130, -7 ms y 900 ms (se recorta a 400)
+    q = objetivo_intervalos(dev, centros)
+    assert torch.allclose(q.sum(-1), torch.ones(4))
+    assert torch.allclose((q * centros).sum(-1), torch.tensor([1.2, 1.3, -0.07, 4.0]), atol=1e-5)
+    assert (q > 1e-4).sum(-1).tolist() == [1, 2, 2, 1]  # 1e-4: el redondeo de float32 deja restos de ~1e-7
+
+
+def test_modelo_con_salida_por_intervalos():
+    m = AsistenteRitmo(C.Modelo(oculto=16, salida_dev="intervalos", dev_max_ms=400, dev_paso_ms=20))
+    est, dv = m(torch.randn(2, 50, 264))
+    assert est.shape == (2, 50, 88, 4) and dv.shape == (2, 50, 88, 41)
+    val = m.desviacion(dv)
+    assert val.shape == (2, 50, 88) and val.abs().max() <= 4.0 + 1e-5
+    z = torch.zeros(2, 50, 88)
+    m_ = torch.zeros(2, 50, 88)
+    m_[0, 3, 5] = 1
+    total, _, l_dev = perdida(
+        est, dv, torch.zeros(2, 50, 88, dtype=torch.long), z + 1.2, m_, torch.ones(4), centros=m.centros
+    )
+    assert torch.isfinite(total) and l_dev > 0
+
+
+@pytest.mark.parametrize(
+    "salida,ancla", [("intervalos", "partitura"), ("regresion", "partitura"), ("intervalos", "tocado")]
+)
+def test_entrenamiento_con_salida_y_ancla(salida, ancla):
+    cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.salida_dev": salida, "modelo.ancla_dev": ancla})
+    sp = armar_grabaciones(cfg)
+    pred, historia, _ = entrenar(cfg, sp, registrar=lambda *_: None)
+    ds = Ventanas(sp["test"], cfg, False, semilla=0)
+    r = evaluar_completo(pred, ds.datos, cfg, "test")
+    assert len(historia) == 2 and np.isfinite(r["test_mae_ms"])

@@ -15,7 +15,7 @@ from .config import Config
 from .constantes import CLASES, RAMAS, UNIDAD_DEV_MS
 from .datos import Ventanas
 from .linea_base import predecir_regla
-from .metricas import avisos, emparejar_avisos, f1_macro, f1_por_clase, mae_ms
+from .metricas import avisos, emparejar_avisos, f1_macro, f1_por_clase, inicios_partitura, mae_ms
 from .modelo import AsistenteRitmo
 
 
@@ -49,15 +49,30 @@ def pesos_clase(conteo: np.ndarray, modo: str = "raiz", tope: float = 30.0) -> t
     return torch.tensor(np.clip(w, 1, tope), dtype=torch.float32)
 
 
-def perdida(lg, dv, est, dev, m, w, gamma: float = 0.0, lam: float = 1.0):
-    """Entropía cruzada ponderada (focal si gamma > 0) + lam * smooth L1 de la desviación enmascarada."""
+def objetivo_intervalos(dev, centros):
+    """Etiqueta 'suave' por intervalos: el valor real se reparte entre los dos centros vecinos en
+    proporción a la cercanía (120 ms con intervalos de 20 -> todo en 120; 130 -> mitad 120, mitad 140).
+    Así el promedio ponderado de la etiqueta es exactamente el valor real."""
+    paso = centros[1] - centros[0]
+    x = ((dev.clamp(centros[0], centros[-1]) - centros[0]) / paso).unsqueeze(-1)
+    idx = torch.arange(len(centros), device=dev.device, dtype=dev.dtype)
+    return (1 - (x - idx).abs()).clamp(min=0)
+
+
+def perdida(lg, dv, est, dev, m, w, gamma: float = 0.0, lam: float = 1.0, centros=None):
+    """Entropía cruzada ponderada (focal si gamma > 0) + lam * pérdida de desviación enmascarada:
+    smooth L1 (regresión) o entropía cruzada con etiqueta suave (intervalos, si se pasan `centros`)."""
     logp = F.log_softmax(lg.reshape(-1, 4), dim=-1)
     y = est.reshape(-1)
     logp_y = logp.gather(1, y[:, None])[:, 0]
     wy = w[y]
     foco = (1 - logp_y.exp()).pow(gamma) if gamma > 0 else 1.0
     l_est = -(wy * foco * logp_y).sum() / wy.sum()
-    l_dev = (F.smooth_l1_loss(dv, dev, reduction="none") * m).sum() / m.sum().clamp(min=1.0)
+    if centros is None:
+        l_dev = (F.smooth_l1_loss(dv, dev, reduction="none") * m).sum() / m.sum().clamp(min=1.0)
+    else:
+        ce = -(objetivo_intervalos(dev, centros) * F.log_softmax(dv, dim=-1)).sum(-1)
+        l_dev = (ce * m).sum() / m.sum().clamp(min=1.0)
     return l_est + lam * l_dev, l_est.detach(), l_dev.detach()
 
 
@@ -85,7 +100,7 @@ def predecir_grabacion(modelo, X: np.ndarray, W: int, H: int, device: str, apaga
         lote = ini[b : b + bs]
         xb = torch.from_numpy(np.stack([X[s : s + W] for s in lote])).to(device)
         lg, dv = modelo(xb)
-        p, dv = lg.softmax(-1).cpu().numpy(), dv.cpu().numpy()
+        p, dv = lg.softmax(-1).cpu().numpy(), modelo.desviacion(dv).cpu().numpy()
         for j, s in enumerate(lote):
             prob[s : s + W] += p[j]
             dev[s : s + W] += dv[j]
@@ -102,7 +117,10 @@ def evaluar(predictor, datos: list, cfg: Config, apagar=()) -> dict:
         Y.append(est.ravel()), P.append(e_pred.ravel())
         DP.append(d_pred.ravel()), DR.append(dev.ravel()), M.append(m.ravel())
         # la tecla se marca con el número de grabación para no emparejar avisos de grabaciones distintas
-        av_p += [(t, r * 1000 + k, i) for t, k, i in avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp)]
+        ini = inicios_partitura(X[:, RAMAS["partitura"]]) if cfg.modelo.ancla_dev == "partitura" else None
+        av_p += [
+            (t, r * 1000 + k, i) for t, k, i in avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp, inicios=ini)
+        ]
         av_r += [(t, r * 1000 + k, i) for t, k, i in avisos(est, dev * UNIDAD_DEV_MS, tol, mask_inicio=m)]
     f1 = f1_por_clase(np.concatenate(Y), np.concatenate(P))
     DP_, DR_, M_ = np.concatenate(DP), np.concatenate(DR), np.concatenate(M)
@@ -135,7 +153,7 @@ def predictor_regla(cfg: Config):
         X = X.copy()
         for rama in apagar:
             X[:, RAMAS[rama]] = 0
-        return predecir_regla(X, cfg.datos.paso_s)
+        return predecir_regla(X, cfg.datos.paso_s, ancla=cfg.modelo.ancla_dev)
 
     return f
 
@@ -191,7 +209,7 @@ def entrenar(cfg: Config, splits: dict, registrar=print):
             X = _apagar_ramas_al_azar(X, cfg.aumentos.apagar_rama_p, gen)
             X, est, dev, m = (t.to(device) for t in (X, est, dev, m))
             lg, dv = modelo(X)
-            loss, le, ld = perdida(lg, dv, est, dev, m, w, tr.gamma_focal, tr.lam_dev)
+            loss, le, ld = perdida(lg, dv, est, dev, m, w, tr.gamma_focal, tr.lam_dev, getattr(modelo, "centros", None))
             opt.zero_grad()
             loss.backward()
             if tr.recorte_grad:

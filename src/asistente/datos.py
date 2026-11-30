@@ -85,7 +85,7 @@ def preparar(g: dict, cfg: Config, rng: np.random.Generator, entrenamiento: bool
     if "pulso" in cfg.modelo.entradas:
         columnas.append(canales_pulso(g["T"], d.paso_s, g.get("bpm"), g.get("compas")))
     X = np.concatenate(columnas, axis=1).astype(np.float32)
-    est, dev, m = etiquetas_completas(ev, g["T"], d.paso_s)
+    est, dev, m = etiquetas_completas(ev, g["T"], d.paso_s, cfg.modelo.ancla_dev)
     return X, est, dev, m
 
 

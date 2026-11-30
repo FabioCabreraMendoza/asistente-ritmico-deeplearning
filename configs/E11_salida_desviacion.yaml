@@ -1,0 +1,26 @@
+experimento: E11_salida_desviacion
+pregunta: >
+  La desviación en ms es el punto débil (E00-E10: la red no baja de ~83 ms en notas desviadas y la
+  regla logra 72). ¿Mejora si (a) la salida pasa de regresión a clasificación por intervalos de 20 ms
+  y/o (b) la desviación se lee en el inicio escrito en la partitura en vez del inicio tocado?
+hipotesis: >
+  (b) debería ayudar más: hoy la red tiene que ubicar dónde empezó la nota tocada (incierto) y
+  escribir ahí un número; con el ancla en la partitura sabe exactamente dónde responder porque ese
+  inicio está en su entrada. (a) debería ayudar en notas muy desviadas: la regresión con smooth L1
+  tiende a predecir valores cercanos a 0 (la mayoría de notas no se desvía), y la clasificación puede
+  representar "120 ms tarde" con confianza. Lo mejor: intervalos + partitura.
+base: base.yaml
+comunes:
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  regla_tocado: {modelo.tipo: regla}
+  regla_partitura: {modelo.tipo: regla, modelo.ancla_dev: partitura}
+  regresion_tocado: {}
+  regresion_partitura: {modelo.ancla_dev: partitura}
+  intervalos_tocado: {modelo.salida_dev: intervalos}
+  intervalos_partitura: {modelo.salida_dev: intervalos, modelo.ancla_dev: partitura}
