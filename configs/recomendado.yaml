@@ -18,8 +18,9 @@ modelo:
   entradas: [video, audio, partitura]   # E01: la partitura es imprescindible; E08: el pulso no aporta
   salida_dev: regresion      # E11: los intervalos bajan los ms de la red pero cuestan F1; con el híbrido no hacen falta
   ancla_dev: partitura       # E11/E12: en ejercicios con metrónomo (adulto y niño) sube el F1 y, en el híbrido,
-  #                            da los mejores avisos y ms (métricas valid_hibrido_*). OJO: con notas reales de
-  #                            PianoVAM (E13) la red rinde mejor con ancla_dev: tocado.
+  #                            da los mejores avisos y ms (híbrido A; métricas valid_hibrido_*). Con notas reales
+  #                            de PianoVAM usar ancla_dev: tocado (híbrido B: F1 0.638 y avisos 0.512, contra
+  #                            0.593 y 0.476 del A).
 entrenamiento:
   epocas: 80
   lr: 1.0e-3                 # E03

@@ -498,6 +498,42 @@ train y 2 de valid de 180 s, posprocesado de 1 paso, red de 256 unidades y 80 é
    PianoVAM) y los *ms* de la regla en el inicio escrito. Hoy el híbrido usa el estado de la red con ancla en
    la partitura. Es un cambio de evaluación y no requiere reentrenar.
 
+### Híbrido A contra híbrido B (E11-E13, red con ancla tocada)
+
+E13 sugirió que en PianoVAM conviene tomar el estado de la red con **ancla tocada**. Se agregó la evaluación
+del híbrido para cualquier red (commit `13b1882`): **estado de la red + ms de la regla en el inicio escrito**,
+siempre contra etiquetas ancladas en la partitura. Para una red entrenada con ancla tocada se arma un valid
+con las mismas entradas y los mismos errores sorteados; solo cambia dónde se anota la desviación (hay una
+prueba que lo verifica). Se volvió a entrenar la variante `regresion_tocado` de E11, E12 y E13 para obtener
+esas columnas.
+
+- **Híbrido A:** estado de la red con ancla en la partitura + ms de la regla. Es el de E11 a E13.
+- **Híbrido B:** estado de la red con ancla tocada + ms de la regla.
+
+**Reproducibilidad:** en niño y en PianoVAM los números de la red salieron idénticos a la primera corrida.
+En adulto difieren muy poco (F1 macro 0.813 → 0.814, avisos 0.487 → 0.479). Esta vez se corrió con 1 hilo
+en lugar de 2, y eso cambia el orden de las sumas en la CPU. La diferencia queda dentro del ruido entre
+semillas.
+
+| Dominio | Híbrido | F1 macro (estado) | F1 avisos | Aviso tarde / temprano | MAE desviadas (ms) |
+|---|---|---|---|---|---|
+| adulto (E11) | **A** | **0.834 ± 0.004** | **0.722 ± 0.003** | 0.87 / 0.85 | 32.1 |
+| adulto (E11) | B | 0.814 ± 0.008 | 0.681 ± 0.009 | 0.84 / 0.82 | 32.1 |
+| niño (E12) | **A** | **0.714 ± 0.012** | 0.554 ± 0.017 | 0.63 / 0.73 | 39.5 |
+| niño (E12) | B | 0.686 ± 0.005 | 0.562 ± 0.011 | 0.63 / 0.74 | 39.5 |
+| PianoVAM (E13) | A | 0.593 ± 0.010 | 0.476 ± 0.018 | 0.61 / 0.72 | 66.2 |
+| PianoVAM (E13) | **B** | **0.638 ± 0.010** | **0.512 ± 0.037** | 0.55 / 0.65 | 66.2 |
+
+1. **El ancla para entrenar la red depende del dominio.** En ejercicios con metrónomo (adulto y niño) gana A:
+   mejor F1 macro y, en adulto, mejores avisos. En niño, los avisos de A y B empatan dentro del ruido. Con
+   notas reales de PianoVAM gana B: +0.045 de F1 macro y +0.036 de F1 de avisos, aunque con más variación
+   entre semillas (±0.037).
+2. **Los ms no cambian** (los mide la regla en los dos). Lo que decide entre A y B es qué tan bien juzga la red
+   el estado de cada nota en ese dominio.
+3. **Decisión para el proyecto:** el dominio de destino son ejercicios con metrónomo (niños en clase), así que
+   **el recomendado es el híbrido A** (`modelo.ancla_dev: partitura`). Para entrenar o evaluar con PianoVAM
+   (`pianovam_midi` o `pianovam`), usar el híbrido B (`modelo.ancla_dev: tocado`).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -511,7 +547,8 @@ train y 2 de valid de 180 s, posprocesado de 1 paso, red de 256 unidades y 80 é
   0. (E11-E13) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
-     ancla en la partitura ayuda a la red en ejercicios lentos, pero no en notas reales cortas y densas (E13).
+     ancla con la que se entrena la red depende del dominio: en la partitura para ejercicios con metrónomo
+     (híbrido A) y en el inicio tocado para notas reales cortas y densas (híbrido B).
   1. La partitura es imprescindible (E01): respalda el requisito del profesor.
   2. La GRU bidireccional es la mejor opción del curso (E02), pero necesita capacidad (E03), entrenamiento
      (E00, E03) y pesos de clase (E04). Con la configuración del notebook ni siquiera superaba a una regla.
@@ -529,8 +566,8 @@ train y 2 de valid de 180 s, posprocesado de 1 paso, red de 256 unidades y 80 é
 ## Propuestas de mejora (siguientes experimentos)
 
 1. ~~Reformular la salida de desviación~~ **hecho en E11**, y probado en niño (E12) y en PianoVAM (E13).
-   Siguientes pasos: (a) un híbrido con el estado de la red con ancla tocada (mejor F1 en PianoVAM) y los ms de
-   la regla; (b) llevar el híbrido al reporte del estudiante (`reporte.py`).
+   El híbrido con la red de ancla tocada (B) también está hecho: es el mejor en PianoVAM, y el A en los
+   ejercicios. Siguiente paso: llevar el híbrido al reporte del estudiante (`reporte.py`).
 2. **Rama de audio propia:** ensanchar el pulso de inicio (±1 paso) o proyectar el audio por separado antes
    de juntarlo, para que la red lo use aunque el video esté sincronizado (E01 contra E10).
 3. **PianoVAM con todas las grabaciones de train** (y ext-train, que trae 8 de principiantes) usando
