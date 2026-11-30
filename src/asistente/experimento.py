@@ -68,12 +68,8 @@ def correr(
         dispositivo=info["dispositivo"],
     )
     fila.update(evaluar_completo(pred, info["ds_va"].datos, cfg, "valid"))
-    if cfg.modelo.ancla_dev == "partitura" and cfg.modelo.tipo != "regla":
-        from .entrenamiento import evaluar, predictor_hibrido
-
-        hib = evaluar(predictor_hibrido(pred, cfg), info["ds_va"].datos, cfg)
-        claves = ("f1_avisos", "mae_desv_ms", "mae_ms", "f1_aviso_tarde", "f1_aviso_temprano")
-        fila.update({f"valid_hibrido_{k}": hib[k] for k in claves})
+    if cfg.modelo.tipo != "regla":
+        fila.update(evaluar_hibrido(pred, cfg, splits["valid"], info["ds_va"]))
     if cfg.evaluacion.usar_test:
         from .datos import Ventanas
 
@@ -94,6 +90,27 @@ def correr(
     if registro:
         anotar(registro, fila)
     return fila
+
+
+def evaluar_hibrido(pred, cfg: C.Config, grabaciones_valid: list, ds_va) -> dict:
+    """Híbrido (E11-E13): estado de la red + ms medidos por la regla en el inicio escrito.
+
+    Se evalúa siempre contra etiquetas ancladas en la partitura, cualquiera sea el ancla con la que se
+    entrenó la red: así el híbrido con una red de ancla tocada y el de una red de ancla en la partitura
+    se miden igual. Si la red se entrenó con ancla tocada, se arma un valid con las etiquetas ancladas
+    en la partitura: mismas entradas y mismos errores sorteados (la misma semilla); solo cambia dónde se
+    anota la desviación.
+    """
+    from .datos import Ventanas
+    from .entrenamiento import evaluar, predictor_hibrido
+
+    cfg_p = C.desde_dict(C.aplicar_cambios(cfg.a_dict(), {"modelo.ancla_dev": "partitura"}))
+    datos = ds_va.datos
+    if cfg.modelo.ancla_dev != "partitura":
+        datos = Ventanas(grabaciones_valid, cfg_p, False, semilla=ds_va.semilla).datos
+    hib = evaluar(predictor_hibrido(pred, cfg_p), datos, cfg_p)
+    claves = ("f1_avisos", "mae_desv_ms", "mae_ms", "f1_aviso_tarde", "f1_aviso_temprano")
+    return {f"valid_hibrido_{k}": hib[k] for k in claves}
 
 
 def variantes_de_barrido(barrido: dict) -> dict:

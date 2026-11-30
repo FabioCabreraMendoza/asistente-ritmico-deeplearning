@@ -151,3 +151,20 @@ def test_correr_agrega_metricas_del_hibrido(tmp_path):
     f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
     # en 8 s puede no haber notas desviadas >= 50 ms (mae_desv_ms = nan a propósito): se usa la MAE total
     assert np.isfinite(f["valid_hibrido_mae_ms"]) and "valid_hibrido_f1_avisos" in f
+
+
+def test_hibrido_con_red_de_ancla_tocada(tmp_path):
+    from asistente.experimento import correr
+
+    cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "tocado"})
+    f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
+    assert np.isfinite(f["valid_hibrido_mae_ms"]) and 0 <= f["valid_hibrido_f1_avisos"] <= 1
+
+
+def test_valid_con_otra_ancla_tiene_las_mismas_entradas():
+    cfg_t = cfg_chica(**{"simulacion.modo": "desde_partitura"})
+    cfg_p = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura"})
+    g = armar_grabaciones(cfg_t)["valid"]
+    (Xt, et, _, mt), (Xp, ep, _, mp) = Ventanas(g, cfg_t, False, 5).datos[0], Ventanas(g, cfg_p, False, 5).datos[0]
+    assert np.array_equal(Xt, Xp) and np.array_equal(et, ep)  # mismas entradas y mismos estados
+    assert abs(mt.sum() - mp.sum()) <= 2  # mismas notas emparejadas (salvo choques en la rejilla)
