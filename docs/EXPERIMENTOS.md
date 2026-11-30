@@ -449,6 +449,55 @@ avisos. Las filas viejas quedan en el registro, pero la tabla usa las nuevas.
    inicios; con un desfase audio/video sin corregir (E06), la medición de ms se correría. Falta probarlo en
    el perfil niño y con PianoVAM (`pianovam_midi`).
 
+### E12 — El híbrido en el perfil niño
+
+Tabla: [`resultados/E12_hibrido_nino.md`](resultados/E12_hibrido_nino.md). Configuración de E11, entrenamiento
+mixto (adulto y niño) y evaluación con el perfil niño (simulado, D2). 3 semillas.
+
+| Variante | F1 macro | F1 avisos | Aviso tarde / temprano | MAE desviadas (ms) |
+|---|---|---|---|---|
+| regla, ancla tocada | 0.613 | 0.297 | 0.27 / 0.00 | 78.2 |
+| regla, ancla en la partitura | 0.613 | 0.402 | 0.55 / 0.59 | **39.5** |
+| red, ancla tocada (como E10) | 0.686 ± 0.005 | 0.344 ± 0.005 | 0.16 / 0.24 | 51.4 ± 3.4 |
+| red, ancla en la partitura | **0.714 ± 0.012** | 0.491 ± 0.028 | 0.55 / 0.51 | 82.6 ± 4.8 |
+| **híbrido** (red con ancla en la partitura + ms de la regla) | **0.714 ± 0.012** | **0.554 ± 0.017** | **0.63 / 0.73** | **39.5** |
+
+1. **En el dominio de destino, el híbrido vuelve a ser lo mejor:** frente al modelo de E10 sube el F1 macro
+   (0.686 → 0.714), el F1 de avisos (0.344 → 0.554) y la precisión en ms (51 → 39 ms).
+2. **La hipótesis se cumplió en parte:** la medición de la regla empeora en niño (32 ms en adulto → 39 ms),
+   por el audio más débil, pero sigue siendo mejor que la de la red. El híbrido no pierde su ventaja en ms.
+3. Igual que en adulto, la red con ancla en la partitura mejora el F1 pero mide peor los ms que la red con
+   ancla tocada (83 contra 51 ms). Por eso conviene que los ms los mida la regla.
+
+### E13 — El híbrido con notas reales de PianoVAM
+
+Tabla: [`resultados/E13_hibrido_pianovam.md`](resultados/E13_hibrido_pianovam.md). Fuente `pianovam_midi`
+(notas reales, detectores simulados con el perfil `pianovam`), modo `desde_tocado`, 6 grabaciones de
+train y 2 de valid de 180 s, posprocesado de 1 paso, red de 256 unidades y 80 épocas. 3 semillas.
+
+| Variante | F1 macro | F1 avisos | Aviso tarde / temprano | MAE desviadas (ms) |
+|---|---|---|---|---|
+| regla, ancla tocada (como E09) | 0.602 | 0.304 | 0.17 / 0.01 | 103.6 |
+| regla, ancla en la partitura | 0.602 | 0.307 | 0.14 / 0.08 | **66.2** |
+| **red, ancla tocada** | **0.638 ± 0.010** | 0.407 ± 0.008 | 0.31 / 0.30 | 110.8 ± 1.8 |
+| red, ancla en la partitura | 0.593 ± 0.010 | 0.369 ± 0.038 | 0.32 / 0.31 | 136.9 ± 16.8 |
+| **híbrido** (red con ancla en la partitura + ms de la regla) | 0.593 ± 0.010 | **0.476 ± 0.018** | **0.61 / 0.72** | **66.2** |
+
+1. **Con capacidad y entrenamiento suficientes, la red supera a la regla con notas reales:** 0.638 contra
+   0.602 de F1 macro. En E09, con 128 unidades y 40 épocas, no lo lograba (0.585). Confirma E03.
+2. **Aquí se rechaza la hipótesis del ancla:** con notas reales, la red con ancla en la partitura rinde
+   *peor* en F1 macro (0.593 contra 0.638) y es inestable (una semilla se detuvo en la época 50, con su
+   mejor época en la 25). Posible causa: las notas de PianoVAM son cortas (2 a 4 pasos) y densas, así que
+   el inicio escrito de una nota desviada cae a menudo encima de otra nota de la misma tecla, y la etiqueta
+   en esa posición es ambigua. En los ejercicios lentos (E11, E12) eso casi no pasa.
+3. **Aun así, el híbrido es el mejor en lo que ve el estudiante:** F1 de avisos 0.476 contra 0.407, y 66 ms
+   contra 111. La regla sola no lo logra: en notas cortas y tardías, el tramo escrito queda casi todo sin
+   tocar y la regla lo da por "omitida", así que pierde el aviso de "tarde" (F1 0.14). **El juicio de la red
+   hace falta para que la medición de la regla sirva.**
+4. **Siguiente paso concreto:** un híbrido que tome el *estado* de la red con ancla tocada (mejor F1 en
+   PianoVAM) y los *ms* de la regla en el inicio escrito. Hoy el híbrido usa el estado de la red con ancla en
+   la partitura. Es un cambio de evaluación y no requiere reentrenar.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -459,8 +508,10 @@ avisos. Las filas viejas quedan en el registro, pero la tabla usa las nuevas.
   - Métricas pensadas en lo que ve el estudiante (avisos, ms en notas desviadas).
   - Once barridos registrados con commit, configuración y semillas.
 - **Qué se aprendió:**
-  0. (E11) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
-     explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora.
+  0. (E11-E13) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
+     explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
+     niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
+     ancla en la partitura ayuda a la red en ejercicios lentos, pero no en notas reales cortas y densas (E13).
   1. La partitura es imprescindible (E01): respalda el requisito del profesor.
   2. La GRU bidireccional es la mejor opción del curso (E02), pero necesita capacidad (E03), entrenamiento
      (E00, E03) y pesos de clase (E04). Con la configuración del notebook ni siquiera superaba a una regla.
@@ -477,8 +528,9 @@ avisos. Las filas viejas quedan en el registro, pero la tabla usa las nuevas.
 
 ## Propuestas de mejora (siguientes experimentos)
 
-1. ~~Reformular la salida de desviación~~ **hecho en E11.** Siguiente paso: llevar el híbrido al reporte del
-   estudiante, y probarlo en el perfil niño (entrenamiento mixto) y con `pianovam_midi`.
+1. ~~Reformular la salida de desviación~~ **hecho en E11**, y probado en niño (E12) y en PianoVAM (E13).
+   Siguientes pasos: (a) un híbrido con el estado de la red con ancla tocada (mejor F1 en PianoVAM) y los ms de
+   la regla; (b) llevar el híbrido al reporte del estudiante (`reporte.py`).
 2. **Rama de audio propia:** ensanchar el pulso de inicio (±1 paso) o proyectar el audio por separado antes
    de juntarlo, para que la red lo use aunque el video esté sincronizado (E01 contra E10).
 3. **PianoVAM con todas las grabaciones de train** (y ext-train, que trae 8 de principiantes) usando
@@ -503,6 +555,8 @@ avisos. Las filas viejas quedan en el registro, pero la tabla usa las nuevas.
 | E09 | Notas reales de PianoVAM (MIDI) con detectores simulados: ¿la GRU supera a la regla? | **hecho** |
 | E10 | Modelo recomendado (256 unidades, 80 épocas, aumento de desfase) contra la regla | **hecho** |
 | E11 | Salida de desviación: regresión o intervalos × ancla tocada o en la partitura, más el híbrido | **hecho** |
+| E12 | El híbrido en el perfil niño | **hecho** |
+| E13 | El híbrido con notas reales de PianoVAM | **hecho** |
 
 ## Limitaciones (para el informe)
 
