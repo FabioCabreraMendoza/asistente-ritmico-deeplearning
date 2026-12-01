@@ -1,4 +1,4 @@
-# Configuración recomendada tras E00-E15 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
+# Configuración recomendada tras E00-E16 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
 # Cada cambio respecto a base.yaml cita el experimento que lo justifica (docs/EXPERIMENTOS.md).
 nombre: recomendado
 semilla: 7
@@ -21,7 +21,8 @@ modelo:
   ancla_dev: partitura       # E11/E12: en ejercicios con metrónomo (adulto y niño) sube el F1 y, en el híbrido,
   #                            da los mejores avisos y ms (híbrido A; métricas valid_hibrido_*). Con notas reales
   #                            de PianoVAM usar ancla_dev: tocado (híbrido B: F1 0.638 y avisos 0.512, contra
-  #                            0.593 y 0.476 del A).
+  #                            0.593 y 0.476 del A). Para entrenar con interpretaciones reales, sumar MAESTRO
+  #                            (fuente: pianovam_midi+maestro_midi; E16: rinde igual que más PianoVAM).
 entrenamiento:
   epocas: 80
   lr: 1.0e-3                 # E03

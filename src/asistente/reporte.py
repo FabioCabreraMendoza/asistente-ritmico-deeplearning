@@ -130,9 +130,10 @@ def reporte_hibrido(
     paso_s: float = 0.04,
     tol_ms: float = 50.0,
     min_pasos: int = 1,
-    por_nota: bool = False,
+    por_nota: bool = True,
 ) -> list:
-    """estado: (T,88) predicho por la red (cualquier ancla). X: (T,264) entradas. Los ms los mide la regla."""
+    """estado: (T,88) predicho por la red (cualquier ancla). X: (T,264) entradas. Los ms los mide la regla.
+    Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
     _, dev = predecir_regla(X, paso_s, ancla="partitura")
     return construir_reporte(
         estado,

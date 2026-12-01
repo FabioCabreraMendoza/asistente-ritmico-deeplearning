@@ -643,6 +643,35 @@ a los datos.
 5. **Para la defensa:** es el primer resultado con datos de iniciación reales, no inventados. Cambia la
    recomendación: entrenar con partituras reales (`datos.fuente: partituras`).
 
+### E16 — MAESTRO como segundo dataset de interpretaciones reales
+
+Tabla: [`resultados/E16_maestro.md`](resultados/E16_maestro.md). Evaluación siempre en PianoVAM valid
+(2 grabaciones de 180 s), híbrido B (ancla tocada), avisos por nota escrita, 256 unidades y 80 épocas.
+3 semillas. MAESTRO aporta solo MIDI, con detectores simulados (D9). Las semillas 2 y 3 de `pianovam_12` se
+repitieron porque el contenedor se reinició a mitad de la corrida (commit `b243c92`, mismo código).
+
+| Entrenamiento | Grabaciones | F1 macro | F1 omitida | F1 agregada | F1 avisos por nota (híbrido) |
+|---|---|---|---|---|---|
+| regla (sin entrenar) | - | 0.602 | 0.484 | 0.428 | 0.356 |
+| PianoVAM | 6 | 0.638 ± 0.010 | 0.599 ± 0.049 | 0.466 ± 0.012 | 0.587 ± 0.033 |
+| **MAESTRO** | 6 | **0.649 ± 0.010** | 0.635 ± 0.011 | 0.450 ± 0.014 | 0.593 ± 0.009 |
+| PianoVAM + MAESTRO | 6 + 6 | 0.703 ± 0.006 | 0.701 ± 0.021 | 0.519 ± 0.005 | 0.635 ± 0.005 |
+| PianoVAM (control) | 12 | 0.707 ± 0.005 | 0.712 ± 0.017 | 0.522 ± 0.025 | 0.640 ± 0.010 |
+
+1. **Para entrenar, MAESTRO vale tanto como PianoVAM**, aun evaluando en PianoVAM: con 6 grabaciones da 0.649
+   contra 0.638 (dentro del ruido). La hipótesis de que rendiría peor por ser repertorio de concurso se
+   rechaza: con los detectores simulados, lo que la red aprende (comparar video, audio y partitura) no
+   depende tanto del estilo.
+2. **La mejora al sumarlo viene de tener más datos, no de que sea distinto:** PianoVAM + MAESTRO (12) da lo
+   mismo que PianoVAM con 12 (0.703 contra 0.707, dentro del ruido). Confirma E07: la cantidad de datos es
+   la palanca más grande.
+3. **Por qué importa igual:** PianoVAM tiene 53 grabaciones de train y MAESTRO 962. MAESTRO es la forma más
+   barata de escalar el entrenamiento con interpretaciones humanas reales (solo MIDI, 56 MB).
+4. Con 12 grabaciones, la red ya mide los ms mejor que con 6 (96 contra 111 ms), aunque sigue lejos de la
+   regla (66 ms); el híbrido usa la medición de la regla.
+5. Limitación: el detector simulado se calibró con notas de PianoVAM; con video y audio reales, el estilo
+   de MAESTRO podría pesar más. Y su audio nunca se puede usar, porque la CRNN se entrenó con él.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -652,8 +681,13 @@ a los datos.
   - Línea base sin aprendizaje.
   - Métricas pensadas en lo que ve el estudiante (avisos, ms en notas desviadas).
   - Once barridos registrados con commit, configuración y semillas.
+- **Datasets usados (el profesor pidió más de uno):** partituras reales de iniciación de Mutopia (D8, E15),
+  interpretaciones reales de PianoVAM (MIDI; D6, D7, E09, E13) y de MAESTRO (MIDI; D9, E16). Video y audio
+  reales todavía no: faltan V2N y la CRNN.
 - **Qué se aprendió:**
-  0. (E11-E13) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
+  -1. (E15, E16) Datos reales en lugar de inventados: entrenar con partituras reales de iniciación sube el F1
+     en obras reales de 0.641 a 0.765, y MAESTRO rinde para entrenar igual que PianoVAM (más datos, más F1).
+  0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
      ancla con la que se entrena la red depende del dominio: en la partitura para ejercicios con metrónomo
@@ -706,7 +740,7 @@ a los datos.
 | E13 | El híbrido con notas reales de PianoVAM | **hecho** |
 | E14 | Avisos por nota escrita (un aviso como mucho por nota) | **hecho** |
 | E15 | Partituras reales de iniciación (Mutopia): entrenar con generadas, reales o mezcla | **hecho** |
-| E16 | MAESTRO como segundo dataset: ¿más datos o datos distintos? (evaluado en PianoVAM) | en curso |
+| E16 | MAESTRO como segundo dataset: ¿más datos o datos distintos? (evaluado en PianoVAM) | **hecho** |
 
 ## Limitaciones (para el informe)
 

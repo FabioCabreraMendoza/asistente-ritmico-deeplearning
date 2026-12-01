@@ -1,8 +1,10 @@
 """Demo para la defensa: lo que el asistente le dice al estudiante frente a lo que realmente pasó.
 
-Entrena la red con la configuración recomendada (híbrido A: ancla en la partitura), toma un ejercicio
-de valid del perfil niño y escribe los dos reportes, con la comparación, en docs/ejemplo_reporte.md.
-Datos SINTÉTICOS: sirve para mostrar el formato y el tipo de aciertos y errores, no como resultado.
+Entrena la red con la configuración recomendada (híbrido A, partituras reales de iniciación), toma un tramo
+de valid (obra no vista) tocado por un estudiante simulado del perfil niño y escribe los dos reportes, con
+la comparación, en docs/ejemplo_reporte.md. La partitura es real; el estudiante y los detectores son
+simulados: sirve para mostrar el formato y el tipo de aciertos y errores, no como resultado.
+Requiere: python scripts/descargar_partituras.py
 
 Uso:
   python scripts/demo_reporte.py                      # entrena (~5 min en CPU) y guarda el modelo
@@ -35,7 +37,7 @@ def main():
     ap.add_argument("--salida", default="docs/ejemplo_reporte.md")
     a = ap.parse_args()
 
-    cfg = C.cargar("configs/recomendado.yaml", {"datos.n_train": 12, "entrenamiento.epocas": a.epocas})
+    cfg = C.cargar("configs/recomendado.yaml", {"datos.n_train": 24, "entrenamiento.epocas": a.epocas})
     splits = armar_grabaciones(cfg)
     dev = elegir_dispositivo(cfg.entrenamiento.dispositivo)
     if a.cargar and MODELO.exists():
@@ -62,18 +64,21 @@ def main():
     g_ = cmp["global"]
     aciertos = round(g_["recall"] * len(real))
 
-    txt_dicho = texto_reporte(dicho, resumen(dicho, S), g["bpm"], g["compas"])
-    txt_real = texto_reporte(real, resumen(real, S), g["bpm"], g["compas"])
+    cifra = g.get("compas_txt")
+    txt_dicho = texto_reporte(dicho, resumen(dicho, S), g["bpm"], g["compas"], cifra)
+    txt_real = texto_reporte(real, resumen(real, S), g["bpm"], g["compas"], cifra)
     md = f"""# Ejemplo de reporte para el estudiante
 
-Generado por `python scripts/demo_reporte.py` (commit `{commit_actual()[0]}`). Ejercicio sintético de valid
-del **perfil niño** (simulado), {g["bpm"]:.0f} BPM en {g["compas"]}/4, 60 s. Modelo: híbrido A
-(`configs/recomendado.yaml`, 12 grabaciones de entrenamiento y {a.epocas} épocas; la red decide qué pasó con
-cada nota y la regla mide los ms en el inicio escrito).
+Generado por `python scripts/demo_reporte.py` (commit `{commit_actual()[0]}`). Tramo de valid de una
+**partitura real de iniciación** ({g.get("obra", g["id"])}, {g.get("licencia", "-")}; obra no vista en
+entrenamiento), tocada por un **estudiante simulado** (perfil niño) a {g["bpm"]:.0f} pulsos por minuto en
+{g.get("compas_txt", str(g["compas"]) + "/4")}. Modelo: híbrido A con avisos por nota escrita
+(`configs/recomendado.yaml`, 24 tramos de entrenamiento y {a.epocas} épocas; la red decide qué pasó con cada
+nota y la regla mide los ms en el inicio escrito).
 
 **Este ejercicio:** {len(dicho)} avisos del asistente y {len(real)} errores reales. Coinciden {aciertos}
 (precisión {g_["precision"]:.2f}, recall {g_["recall"]:.2f}, F1 {g_["f1"]:.2f}; mismo tipo, misma tecla y ±80 ms).
-Es un solo ejercicio: la cifra confiable es el F1 de avisos promediado de E12 (0.554 ± 0.017).
+Es un solo tramo: la cifra confiable es el F1 de avisos por nota promediado de E15 (0.622 ± 0.001).
 
 ## Lo que el asistente le dice al estudiante
 
