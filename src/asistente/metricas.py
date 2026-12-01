@@ -91,6 +91,28 @@ def avisos(estado, dev_ms, tol_ms: float = 50.0, mask_inicio=None, min_pasos: in
     return out
 
 
+def reanclar_en_partitura(estado, dev, partitura, radio_pasos: int = 8):
+    """Lleva la desviación de una red con ancla TOCADA (la pone en el inicio de la nota tocada) al inicio
+    ESCRITO, para leerla igual que el híbrido y la regla (E19-E20, red sola contra híbrido).
+
+    Para cada nota escrita (i, k) busca el inicio de tramo 'correcta' predicho en la tecla k más cercano a
+    i, a <= `radio_pasos` (el mismo radio de búsqueda que la regla), y copia ahí el valor de la red. Solo
+    usa salidas de la red: el estado decide dónde empieza la nota tocada y la cabeza de desviación da los ms.
+    Si no hay inicio cerca, queda 0 (sin aviso de tiempo).
+    """
+    estado = np.asarray(estado)
+    escrito = np.asarray(partitura) > 0.5
+    previo = np.vstack([np.full((1, estado.shape[1]), -1), estado[:-1]])
+    inicios_red = (estado == CORRECTA) & (previo != CORRECTA)
+    out = np.zeros_like(np.asarray(dev))
+    for i, k in zip(*np.nonzero(inicios_partitura(escrito))):
+        a, b = max(0, i - radio_pasos), min(len(estado), i + radio_pasos + 1)
+        cand = a + np.nonzero(inicios_red[a:b, k])[0]
+        if len(cand):
+            out[i, k] = dev[cand[np.argmin(np.abs(cand - i))], k]
+    return out
+
+
 def avisos_por_nota(
     estado, dev_ms, partitura, tol_ms: float = 50.0, min_pasos: int = 1, union_pasos: int = 2, radio_pasos: int = 8
 ):

@@ -406,3 +406,42 @@ def test_unir_registros(tmp_path):
     )
     assert "1 filas nuevas" in r.stdout
     assert [f["semilla"] for f in leer(a)] == ["1", "2"] and leer(a)[1]["gpu"] == "T4"
+
+
+# ------------------------------------------------------------------ red sola contra híbrido (E19-E20)
+def test_reanclar_lleva_los_ms_al_inicio_escrito():
+    from asistente.metricas import reanclar_en_partitura
+
+    T = 40
+    S = np.zeros((T, 88))
+    S[10:20, 5] = 1  # nota escrita en el paso 10
+    S[30:35, 6] = 1  # otra nota escrita, sin inicio tocado cerca
+    estado = np.zeros((T, 88), int)
+    estado[13:22, 5] = CORRECTA  # la red la ve empezar 3 pasos tarde (120 ms)
+    dev = np.zeros((T, 88), np.float32)
+    dev[13, 5] = 1.2  # y su cabeza de desviación dice +120 ms ahí (ancla tocada)
+    dev[30, 6] = 9.0  # valor suelto fuera de un inicio predicho: no debe usarse
+    r = reanclar_en_partitura(estado, dev, S)
+    assert r[10, 5] == np.float32(1.2) and r[30, 6] == 0 and np.count_nonzero(r) == 1
+    estado2 = np.zeros((T, 88), int)
+    estado2[25:30, 5] = CORRECTA  # inicio a 15 pasos: fuera del radio de 8
+    assert reanclar_en_partitura(estado2, dev, S)[10, 5] == 0
+
+
+def test_fuente_que_no_alcanza_pasa_el_faltante(monkeypatch):
+    from asistente import datos
+
+    def falsa(fuente, cfg, pedido):
+        tope = 3 if fuente == "pianovam_midi" else 100
+        return {s: [fuente] * min(k, tope) for s, k in pedido.items()}
+
+    monkeypatch.setattr(datos, "_interpretaciones_reales", falsa)
+    cfg = C.desde_dict(
+        {
+            "datos": {"fuente": "pianovam_midi+maestro_midi", "n_train": 10, "n_valid": 2, "n_test": 4},
+            "simulacion": {"modo": "desde_tocado"},
+        }
+    )
+    sp = datos.armar_grabaciones(cfg)
+    assert sp["train"].count("pianovam_midi") == 3 and sp["train"].count("maestro_midi") == 7
+    assert sp["valid"] == ["pianovam_midi", "maestro_midi"]  # sin faltante, partes iguales como antes

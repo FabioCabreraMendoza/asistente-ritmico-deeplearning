@@ -15,7 +15,15 @@ from .config import Config
 from .constantes import CLASES, RAMAS, UNIDAD_DEV_MS
 from .datos import Ventanas
 from .linea_base import predecir_regla
-from .metricas import avisos, avisos_por_nota, emparejar_avisos, f1_macro, f1_por_clase, mae_ms
+from .metricas import (
+    avisos,
+    avisos_por_nota,
+    emparejar_avisos,
+    f1_macro,
+    f1_por_clase,
+    mae_ms,
+    reanclar_en_partitura,
+)
 from .modelo import AsistenteRitmo
 
 
@@ -170,6 +178,22 @@ def predictor_hibrido(predictor, cfg: Config):
     def f(X, apagar=()):
         estado, _ = predictor(X, apagar)
         _, dev = regla(X, apagar)
+        return estado, dev
+
+    return f
+
+
+def predictor_red_en_partitura(predictor, cfg: Config):
+    """La red sola, leída en los inicios escritos (para compararla con el híbrido en igualdad de condiciones).
+
+    Con ancla_dev=partitura la red ya pone los ms en el inicio escrito y no se toca nada. Con ancla tocada
+    se reubican con `reanclar_en_partitura`, usando solo salidas de la red (no la regla).
+    """
+
+    def f(X, apagar=()):
+        estado, dev = predictor(X, apagar)
+        if cfg.modelo.ancla_dev != "partitura":
+            dev = reanclar_en_partitura(estado, dev, X[:, RAMAS["partitura"]])
         return estado, dev
 
     return f

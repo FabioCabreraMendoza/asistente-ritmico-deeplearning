@@ -99,7 +99,9 @@ def correr(
 
 
 def evaluar_hibrido(pred, cfg: C.Config, grabaciones_valid: list, ds_va) -> dict:
-    """Híbrido (E11-E13): estado de la red + ms medidos por la regla en el inicio escrito.
+    """Híbrido (E11-E13): estado de la red + ms medidos por la regla en el inicio escrito. También la red
+    sola medida igual (columnas valid_red_nota_*, E19-E20): mismas etiquetas, avisos por nota, y los ms de
+    la propia red leídos en el inicio escrito.
 
     Se evalúa siempre contra etiquetas ancladas en la partitura, cualquiera sea el ancla con la que se
     entrenó la red: así el híbrido con una red de ancla tocada y el de una red de ancla en la partitura
@@ -108,7 +110,7 @@ def evaluar_hibrido(pred, cfg: C.Config, grabaciones_valid: list, ds_va) -> dict
     anota la desviación.
     """
     from .datos import Ventanas
-    from .entrenamiento import evaluar, predictor_hibrido
+    from .entrenamiento import evaluar, predictor_hibrido, predictor_red_en_partitura
 
     cfg_p = C.desde_dict(C.aplicar_cambios(cfg.a_dict(), {"modelo.ancla_dev": "partitura"}))
     datos = ds_va.datos
@@ -129,6 +131,8 @@ def evaluar_hibrido(pred, cfg: C.Config, grabaciones_valid: list, ds_va) -> dict
     for prefijo, por_nota in (("valid_hibrido_", False), ("valid_hibrido_nota_", True)):
         hib = evaluar(predictor_hibrido(pred, cfg_p), datos, cfg_p, por_nota=por_nota)
         out.update({f"{prefijo}{k}": hib[k] for k in claves})
+    red = evaluar(predictor_red_en_partitura(pred, cfg), datos, cfg_p, por_nota=True)
+    out.update({f"valid_red_nota_{k}": red[k] for k in claves})
     return out
 
 

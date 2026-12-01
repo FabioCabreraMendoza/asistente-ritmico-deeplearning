@@ -1,0 +1,30 @@
+experimento: E20_red_sola_pianovam
+pregunta: >
+  En E18, con 96 grabaciones de PianoVAM + MAESTRO, la red empata con la regla en los ms (67 contra 66) y
+  su F1 de avisos (0.681) parece empatar con el del híbrido B (0.686). Pero esos dos números no se midieron
+  igual (la red, sin agrupar por nota y contra etiquetas en el inicio tocado). Medidas igual, ¿la red sola
+  alcanza al híbrido B? ¿Y con 192 grabaciones?
+hipotesis: >
+  Con 96, empate o ligera ventaja del híbrido B: los ms de la red y de la regla son parecidos, y la red pierde
+  un poco al ubicar el inicio tocado (lo hace con su propio estado). Con 192 la red mide mejor (la curva de
+  E18 baja ~10 ms por cada duplicación) y la red sola debería pasar al híbrido. 192 usa todo PianoVAM train
+  + ext-train (81, incluye 8 principiantes) y completa con MAESTRO (111): no son partes iguales como en E18.
+  Columnas: valid_red_nota_* (red sola) contra valid_hibrido_nota_* (híbrido B), mismas etiquetas.
+base: base.yaml
+comunes:  # los mismos que E18_escala_maestro
+  datos.fuente: pianovam_midi+maestro_midi
+  datos.fuente_eval: pianovam_midi
+  simulacion.modo: desde_tocado
+  datos.n_valid: 2
+  datos.n_test: 2
+  datos.max_dur_s: 180
+  evaluacion.min_pasos_aviso: 1
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla, modelo.ancla_dev: partitura, datos.n_train: 12}
+  pv_maestro_96: {datos.n_train: 96}
+  pv_maestro_192: {datos.n_train: 192, datos.usar_ext_train: true}

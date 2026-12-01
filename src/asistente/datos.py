@@ -51,10 +51,15 @@ def armar_grabaciones(cfg: Config) -> dict:
     for split in SPLITS:
         partes = fuentes[split].split("+")
         cuantas = [n[split] // len(partes) + (1 if i < n[split] % len(partes) else 0) for i in range(len(partes))]
-        out[split] = []
+        out[split], faltan = [], 0
         for parte, k in zip(partes, cuantas):
+            k += faltan  # si la fuente anterior no alcanzó (PianoVAM tiene 53 de train), completa esta
             pedido = {s: (k if s == split else 0) for s in SPLITS}  # mismo orden de splits: mismas semillas
-            out[split] += _interpretaciones_reales(parte, cfg, pedido)[split]
+            nuevas = _interpretaciones_reales(parte, cfg, pedido)[split]
+            faltan = k - len(nuevas)
+            if faltan and len(partes) > 1:
+                print(f"  {parte}: {len(nuevas)} de {k} en {split}; faltan {faltan}, pasan a la fuente siguiente")
+            out[split] += nuevas
     return out
 
 

@@ -24,7 +24,7 @@ python scripts/descargar_partituras.py                                     # par
 ```
 
 En Colab (con GPU): abrir `notebooks/Experimentos_colab.ipynb`. Clona la rama, descarga los datos a Drive
-(partituras de Mutopia y MAESTRO; PianoVAM se baja solo), corre E17 y E18 con 3 semillas (`--saltar-hechas`
+(partituras de Mutopia y MAESTRO; PianoVAM se baja solo), corre E17 a E20 con 3 semillas (`--saltar-hechas`
 retoma si Colab se desconecta) y descarga el registro. Para sumarlo al repositorio:
 `python scripts/unir_registros.py experimentos_colab.csv`.
 

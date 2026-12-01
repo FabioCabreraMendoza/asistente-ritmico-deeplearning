@@ -159,6 +159,7 @@ def test_hibrido_con_red_de_ancla_tocada(tmp_path):
     cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "tocado"})
     f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
     assert np.isfinite(f["valid_hibrido_mae_ms"]) and 0 <= f["valid_hibrido_f1_avisos"] <= 1
+    assert 0 <= f["valid_red_nota_f1_avisos"] <= 1 and np.isfinite(f["valid_red_nota_mae_ms"])
 
 
 def test_valid_con_otra_ancla_tiene_las_mismas_entradas():
@@ -176,6 +177,8 @@ def test_correr_agrega_columnas_por_nota(tmp_path):
     cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura"})
     f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
     assert 0 <= f["valid_hibrido_nota_f1_avisos"] <= 1 and "valid_hibrido_prec_avisos" in f
+    # con ancla en la partitura, la red sola se mide con sus propios ms, sin reubicarlos
+    assert 0 <= f["valid_red_nota_f1_avisos"] <= 1 and "valid_red_nota_f1_aviso_tarde" in f
     cfg_r = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura", "modelo.tipo": "regla"})
     f = correr(cfg_r, "prueba", "r", registro="", resultados=str(tmp_path))
     assert 0 <= f["valid_nota_f1_avisos"] <= 1

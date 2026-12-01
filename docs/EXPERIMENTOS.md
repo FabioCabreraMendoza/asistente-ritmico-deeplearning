@@ -727,13 +727,46 @@ semillas y hasta 48 grabaciones (una hora por corrida); después en **Colab con 
 2. **"De más" sigue siendo la clase más difícil** en notas reales (0.532 → 0.607). Mejora con datos, pero
    lento.
 3. **Con 96 grabaciones, la red alcanza a la regla en los ms** (67.0 contra 66.2 ms: empate dentro de la
-   desviación entre semillas, 1.9 ms). Con 48 todavía le faltaban 10 ms. También en avisos la red sola ya
-   empata con el híbrido B: su F1 de avisos (sin agrupar por nota) es 0.681, y el del híbrido por nota, 0.686.
-   Hasta 48 grabaciones el híbrido ganaba con claridad (0.680 contra 0.626).
+   desviación entre semillas, 1.9 ms). Con 48 todavía le faltaban 10 ms. En avisos, el F1 de la red (0.681)
+   queda cerca del del híbrido B por nota (0.686), pero **esa comparación no es justa**: la red se midió sin
+   agrupar por nota y contra etiquetas en el inicio tocado, y el híbrido, por nota y contra etiquetas en el
+   inicio escrito. Son dos reglas de conteo distintas. Por eso se diseñó E20.
 4. **Qué significa:** el híbrido B era necesario porque con pocos datos la red medía peor los ms. Con más
    datos esa ventaja se acaba, como ya pasó en las partituras (E17). Si la curva sigue igual, con 192
-   grabaciones la red sola debería superar al híbrido también en PianoVAM. Para decidirlo hacen falta dos
-   cosas: evaluar la red sola con avisos por nota (hoy solo se mide así el híbrido y la regla) y correr 192.
+   grabaciones la red sola debería superar al híbrido también en PianoVAM. E19 y E20 lo miden.
+
+### E19 y E20 — La red sola contra el híbrido, medidos igual (por correr en Colab)
+
+Barridos: [`configs/E19_red_sola_partituras.yaml`](../configs/E19_red_sola_partituras.yaml) y
+[`configs/E20_red_sola_pianovam.yaml`](../configs/E20_red_sola_pianovam.yaml). Celdas listas en
+`notebooks/Experimentos_colab.ipynb`. Tabla: `python -m asistente.resumen E19_red_sola_partituras
+--columnas red_vs_hibrido`.
+
+**Pregunta.** Si el estudiante viera los ms de la red en lugar de los de la regla, ¿mejoran sus avisos?
+
+**Cómo se mide (lo nuevo).** La misma red entrenada da dos juegos de columnas: `valid_hibrido_nota_*` (el
+estado de la red con los ms de la regla) y `valid_red_nota_*` (el estado y los ms de la red). Los dos usan
+avisos por nota escrita y las mismas etiquetas (ancladas en el inicio escrito). Solo cambia quién mide los
+ms, como comparar dos cronometristas que miran la misma carrera.
+
+- Si la red se entrenó con ancla en la partitura (E19, partituras), ya pone los ms en el inicio escrito.
+- Si se entrenó con ancla tocada (E20, PianoVAM), pone los ms donde **ella** cree que empezó la nota
+  tocada. `metricas.reanclar_en_partitura` los lleva al inicio escrito: para cada nota escrita busca el
+  inicio de "correcta" que predijo la red en esa tecla, a 8 pasos o menos (320 ms, el radio de la regla), y
+  copia el valor. Solo usa salidas de la red, nunca la regla.
+
+**Hipótesis (escrita antes de correr).**
+- E19 (112 tramos): la red sola gana un poco, sobre todo en "tarde" y "temprano", porque mide 13 ms mejor que
+  la regla. Si la ganancia es menor que la variación entre semillas, conviene quedarse con el híbrido.
+- E20 (96): empate o ligera ventaja del híbrido B; la red pierde algo al ubicar el inicio tocado con su
+  propio estado. `pv_maestro_96` tiene la misma configuración (misma huella) que en E18: es el control y su
+  F1 macro debería repetir 0.780.
+- E20 (192): la red sola pasa al híbrido. Con 192, PianoVAM aporta todo su train + ext-train (81, con 8
+  principiantes) y MAESTRO completa (111): la fuente que no alcanza pasa el faltante a la siguiente. No son
+  partes iguales como en E18.
+
+**Resultados:** pendientes (Colab con GPU, unas 2 h 30 min con 3 semillas).
+
 
 ## Síntesis (para el informe y la defensa)
 
@@ -784,8 +817,7 @@ semillas y hasta 48 grabaciones (una hora por corrida); después en **Colab con 
    `fuente: pianovam_midi` y `configs/recomendado.yaml`, con `min_pasos_aviso: 1`.
 4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
    aplica.
-5. **Red sola contra híbrido** (E17 y E18 lo piden): medir la red sola con avisos por nota escrita y sus
-   propios ms, en partituras (112 tramos) y en PianoVAM + MAESTRO (96 y 192 grabaciones, en Colab).
+5. **Red sola contra híbrido** (E17 y E18 lo piden): listo para correr como E19 y E20 (ver arriba).
 
 
 ## Estado de los experimentos
@@ -811,6 +843,8 @@ semillas y hasta 48 grabaciones (una hora por corrida); después en **Colab con 
 | E16 | MAESTRO como segundo dataset: ¿más datos o datos distintos? (evaluado en PianoVAM) | **hecho** |
 | E17 | Escalar partituras reales: 24 → 56 → 112 tramos | **hecho** (3 semillas en Colab con GPU) |
 | E18 | Escalar PianoVAM + MAESTRO: 12 → 24 → 48 → 96 grabaciones | **hecho** (96 y 3 semillas en Colab con GPU) |
+| E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **listo, por correr en Colab** |
+| E20 | Red sola contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **listo, por correr en Colab** |
 
 ## Limitaciones (para el informe)
 

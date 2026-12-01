@@ -22,6 +22,26 @@ COLUMNAS = [
     ("valid_mae_ms", "MAE todas (ms)", 1),
 ]
 
+# E19-E20: la red sola contra el híbrido, medidos igual (avisos por nota escrita, etiquetas en el inicio escrito).
+# En la fila de la regla, sus avisos por nota están en valid_nota_*.
+COLUMNAS_RED_HIBRIDO = [
+    ("valid_f1_macro", "F1 macro", 3),
+    ("valid_red_nota_f1_avisos", "Avisos red sola", 3),
+    ("valid_hibrido_nota_f1_avisos", "Avisos híbrido", 3),
+    ("valid_nota_f1_avisos", "Avisos regla", 3),
+    ("valid_red_nota_prec_avisos", "Precisión red", 2),
+    ("valid_red_nota_rec_avisos", "Recall red", 2),
+    ("valid_hibrido_nota_prec_avisos", "Precisión híbrido", 2),
+    ("valid_hibrido_nota_rec_avisos", "Recall híbrido", 2),
+    ("valid_red_nota_f1_aviso_tarde", "Tarde red", 3),
+    ("valid_hibrido_nota_f1_aviso_tarde", "Tarde híbrido", 3),
+    ("valid_red_nota_f1_aviso_temprano", "Temprano red", 3),
+    ("valid_hibrido_nota_f1_aviso_temprano", "Temprano híbrido", 3),
+    ("valid_red_nota_mae_desv_ms", "ms red (desviadas)", 1),
+    ("valid_hibrido_nota_mae_desv_ms", "ms híbrido = regla (desviadas)", 1),
+]
+TABLAS = {"general": COLUMNAS, "red_vs_hibrido": COLUMNAS_RED_HIBRIDO}
+
 
 def tabla(filas: list, columnas=COLUMNAS) -> str:
     """Agrupa por variante (orden de aparición). Si una (variante, semilla) se repite, gana la última."""
@@ -54,13 +74,14 @@ def main(argv=None):
     ap.add_argument("--registro", default="registro/experimentos.csv")
     ap.add_argument("--salida")
     ap.add_argument("--dispositivo", help="solo filas de este dispositivo (cpu | cuda)")
+    ap.add_argument("--columnas", choices=sorted(TABLAS), default="general", help="qué columnas mostrar")
     a = ap.parse_args(argv)
     filas = [f for f in leer(a.registro) if f["experimento"] == a.experimento]
     if a.dispositivo:
         filas = [f for f in filas if f.get("dispositivo", "").startswith(a.dispositivo)]
     if not filas:
         raise SystemExit(f"No hay filas de {a.experimento} en {a.registro}")
-    t = tabla(filas)
+    t = tabla(filas, TABLAS[a.columnas])
     print(t)
     if a.salida:
         Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
