@@ -154,11 +154,11 @@ def resumen(avisos_: list, partitura) -> dict:
     return dict(escritas=escritas, bien=max(0, escritas - c["omitida"] - c["tarde"] - c["temprano"]), **c)
 
 
-def texto_reporte(avisos_: list, res: dict, bpm: float, pulsos_compas: int = 4) -> str:
+def texto_reporte(avisos_: list, res: dict, bpm: float, pulsos_compas: int = 4, compas_txt: str | None = None) -> str:
     """Texto para el estudiante: resumen y avisos agrupados por compás."""
     fuera = res["tarde"] + res["temprano"]
     lineas = [
-        f"Ejercicio a {bpm:.0f} BPM en {pulsos_compas}/4. Notas escritas: {res['escritas']}.",
+        f"Ejercicio a {bpm:.0f} BPM en {compas_txt or f'{pulsos_compas}/4'}. Notas escritas: {res['escritas']}.",
         f"  Bien: {res['bien']} · No tocadas: {res['omitida']} · De más: {res['agregada']} · "
         f"Fuera de tiempo: {fuera} ({res['tarde']} tarde, {res['temprano']} antes)",
     ]
