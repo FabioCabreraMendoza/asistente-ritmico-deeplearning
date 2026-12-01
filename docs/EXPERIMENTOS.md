@@ -757,6 +757,12 @@ medición con la red de ancla tocada, la del híbrido B:
 | híbrido B (ms de la regla) | **0.636** | **0.54 / 0.67** | 0.73 / 0.55 | **66** |
 | red sola, ms leídos donde ella cree que empezó la nota | 0.473 | 0.20 / 0.24 | 0.73 / 0.55 | 152 |
 
+Con la otra ancla (misma configuración, ancla en la partitura, 1 semilla): F1 macro 0.677 (la de ancla tocada,
+0.711); **red sola 0.586** de avisos por nota (tarde / temprano 0.49 / 0.48) y 109 ms; **híbrido A 0.662**
+(0.60 / 0.71) y 66 ms. La red sola justa ya está mucho mejor que la reubicada (0.586 contra 0.473), pero
+con 12 grabaciones el híbrido sigue ganando. Que el híbrido A supere aquí al B (0.662 contra 0.636) es una
+sola semilla: E20 lo dirá con 3.
+
 El híbrido coincide con E18 (0.629-0.638), así que la medición es correcta. El problema está en la red
 sola: los avisos de "omitida" y "de más" son idénticos, y todo se pierde en los ms. Para entender por qué
 se usó `scripts/diagnostico_reanclado.py`, con una red de 40 épocas y 435 notas desviadas:
