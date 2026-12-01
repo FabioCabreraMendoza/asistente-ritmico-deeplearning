@@ -726,14 +726,13 @@ semillas y hasta 48 grabaciones (una hora por corrida); después en **Colab con 
    interpretaciones de train.
 2. **"De más" sigue siendo la clase más difícil** en notas reales (0.532 → 0.607). Mejora con datos, pero
    lento.
-3. **Con 96 grabaciones, la red alcanza a la regla en los ms** (67.0 contra 66.2 ms: empate dentro de la
-   desviación entre semillas, 1.9 ms). Con 48 todavía le faltaban 10 ms. En avisos, el F1 de la red (0.681)
-   queda cerca del del híbrido B por nota (0.686), pero **esa comparación no es justa**: la red se midió sin
-   agrupar por nota y contra etiquetas en el inicio tocado, y el híbrido, por nota y contra etiquetas en el
-   inicio escrito. Son dos reglas de conteo distintas. Por eso se diseñó E20.
-4. **Qué significa:** el híbrido B era necesario porque con pocos datos la red medía peor los ms. Con más
-   datos esa ventaja se acaba, como ya pasó en las partituras (E17). Si la curva sigue igual, con 192
-   grabaciones la red sola debería superar al híbrido también en PianoVAM. E19 y E20 lo miden.
+3. **Con 96 grabaciones, la red parece alcanzar a la regla en los ms** (67.0 contra 66.2 ms), pero **la
+   comparación favorece a la red** (corregido el 1/12, ver E20): con ancla tocada, su error se lee en el
+   inicio tocado **real**, que en uso nadie le da. La regla, en cambio, encuentra el inicio sola. Lo mismo
+   vale para el F1 de avisos de la red (0.681), que además se cuenta sin agrupar por nota y contra otras
+   etiquetas: no se puede comparar con el 0.686 del híbrido B. La tendencia sí vale: la red mide mejor
+   con más datos (97 → 67 ms en el inicio real).
+4. **Qué significa:** E19 y E20 miden la red sola y el híbrido en igualdad de condiciones.
 
 ### E19 y E20 — La red sola contra el híbrido, medidos igual (por correr en Colab)
 
@@ -746,27 +745,49 @@ Barridos: [`configs/E19_red_sola_partituras.yaml`](../configs/E19_red_sola_parti
 
 **Cómo se mide (lo nuevo).** La misma red entrenada da dos juegos de columnas: `valid_hibrido_nota_*` (el
 estado de la red con los ms de la regla) y `valid_red_nota_*` (el estado y los ms de la red). Los dos usan
-avisos por nota escrita y las mismas etiquetas (ancladas en el inicio escrito). Solo cambia quién mide los
-ms, como comparar dos cronometristas que miran la misma carrera.
+avisos por nota escrita y las mismas etiquetas (ancladas en el inicio escrito), y **cada uno ubica sus
+propios ms**: nadie les dice dónde empezó de verdad la nota. Es como comparar dos cronometristas que miran
+la misma carrera sin que nadie les sople el tiempo.
 
-- Si la red se entrenó con ancla en la partitura (E19, partituras), ya pone los ms en el inicio escrito.
-- Si se entrenó con ancla tocada (E20, PianoVAM), pone los ms donde **ella** cree que empezó la nota
-  tocada. `metricas.reanclar_en_partitura` los lleva al inicio escrito: para cada nota escrita busca el
-  inicio de "correcta" que predijo la red en esa tecla, a 8 pasos o menos (320 ms, el radio de la regla), y
-  copia el valor. Solo usa salidas de la red, nunca la regla.
+**Hallazgo previo (control en CPU, 12 grabaciones, 1 semilla).** Antes de mandar E20 a Colab se probó la
+medición con la red de ancla tocada, la del híbrido B:
+
+| Misma red (ancla tocada, 12 grabaciones) | F1 avisos por nota | Tarde / temprano | Omitida / de más | ms en notas desviadas |
+|---|---|---|---|---|
+| híbrido B (ms de la regla) | **0.636** | **0.54 / 0.67** | 0.73 / 0.55 | **66** |
+| red sola, ms leídos donde ella cree que empezó la nota | 0.473 | 0.20 / 0.24 | 0.73 / 0.55 | 152 |
+
+El híbrido coincide con E18 (0.629-0.638), así que la medición es correcta. El problema está en la red
+sola: los avisos de "omitida" y "de más" son idénticos, y todo se pierde en los ms. Para entender por qué
+se usó `scripts/diagnostico_reanclado.py`, con una red de 40 épocas y 435 notas desviadas:
+
+- leída en el inicio tocado **real** (como en E13, E16 y E18), la red mide 112 ms;
+- leída donde su propio estado dice que empieza la nota, 158 ms (predecir 0 da 178);
+- ese inicio predicho cae en el paso exacto solo 44 veces; a 1-3 pasos, 149; a más de 3, 193; y en 49 notas
+  no hay ninguno cerca.
+
+**Conclusión: una red con ancla tocada no sabe dónde poner sus ms.** Su cabeza de desviación solo se entrenó
+en el paso exacto del inicio tocado, y su estado no ubica ese paso con precisión: en PianoVAM las notas son
+cortas y densas. Por eso, en PianoVAM, la red sola justa es la de **ancla en la partitura**, que pone los
+ms en el inicio escrito y lo ve en su entrada. En E13 (6 grabaciones) esa red era peor e inestable (137
+ms). E20 mide si con 96 y 192 grabaciones eso cambia. `metricas.reanclar_en_partitura` (lo que da la fila
+"red sola" de la tabla) se conserva para la red de ancla tocada como referencia, no como candidata.
+
+**Variantes.**
+- E19 (partituras, 3 semillas): regla y 112 tramos (ancla en la partitura): red sola contra híbrido A.
+- E20 (PianoVAM + MAESTRO, 3 semillas): regla; 96 y 192 grabaciones, cada una con ancla tocada (híbrido B)
+  y con ancla en la partitura (red sola justa e híbrido A). Con 192, PianoVAM aporta todo su train +
+  ext-train (81, con 8 principiantes) y MAESTRO completa (111): la fuente que no alcanza pasa el faltante a
+  la siguiente. No son partes iguales como en E18.
 
 **Hipótesis (escrita antes de correr).**
-- E19 (112 tramos): la red sola gana un poco, sobre todo en "tarde" y "temprano", porque mide 13 ms mejor que
-  la regla. Si la ganancia es menor que la variación entre semillas, conviene quedarse con el híbrido.
-- E20 (96): empate o ligera ventaja del híbrido B; la red pierde algo al ubicar el inicio tocado con su
-  propio estado. `pv_maestro_96` tiene la misma configuración (misma huella) que en E18: es el control y su
-  F1 macro debería repetir 0.780.
-- E20 (192): la red sola pasa al híbrido. Con 192, PianoVAM aporta todo su train + ext-train (81, con 8
-  principiantes) y MAESTRO completa (111): la fuente que no alcanza pasa el faltante a la siguiente. No son
-  partes iguales como en E18.
+- E19: la red sola gana un poco, sobre todo en "tarde" y "temprano", porque mide 13 ms mejor que la regla.
+  Si la ganancia es menor que la variación entre semillas, conviene quedarse con el híbrido.
+- E20: `pv_maestro_96` repite la configuración de E18 (misma huella), así que es el control: su F1 macro
+  debería repetir 0.780. La red con ancla en la partitura mejora mucho frente a E13 con más datos, pero
+  probablemente no pasa al híbrido B (notas cortas y densas). Con 192 se acerca más.
 
-**Resultados:** pendientes (Colab con GPU, unas 2 h 30 min con 3 semillas).
-
+**Resultados:** pendientes (Colab con GPU: E19 unos 25 min; E20 unas 4 h en dos celdas).
 
 ## Síntesis (para el informe y la defensa)
 
@@ -785,7 +806,8 @@ ms, como comparar dos cronometristas que miran la misma carrera.
      en obras reales de 0.641 a 0.765, y con los 112 tramos llega a 0.819 (E17). MAESTRO rinde para entrenar
      igual que PianoVAM, y PianoVAM + MAESTRO con 96 grabaciones llega a 0.780 en PianoVAM (E18, Colab con
      GPU y 3 semillas; con 6 de PianoVAM eran 0.638). Con suficientes datos, la red alcanza a la regla en los
-     ms: la supera en partituras (49 contra 62 ms) y la empata en PianoVAM con 96 grabaciones (67 contra 66).
+     ms en partituras (49 contra 62 ms). En PianoVAM, la red con ancla tocada parecía empatar (67 contra 66),
+     pero leída en el inicio real; ubicando ella misma el inicio, mide mucho peor (control de E20).
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -844,7 +866,7 @@ ms, como comparar dos cronometristas que miran la misma carrera.
 | E17 | Escalar partituras reales: 24 → 56 → 112 tramos | **hecho** (3 semillas en Colab con GPU) |
 | E18 | Escalar PianoVAM + MAESTRO: 12 → 24 → 48 → 96 grabaciones | **hecho** (96 y 3 semillas en Colab con GPU) |
 | E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **listo, por correr en Colab** |
-| E20 | Red sola contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **listo, por correr en Colab** |
+| E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **control hecho; por correr en Colab** |
 
 ## Limitaciones (para el informe)
 
@@ -853,6 +875,9 @@ ms, como comparar dos cronometristas que miran la misma carrera.
   el jitter natural del intérprete queda absorbido en la partitura. El modo metrónomo (D5) lo corrige para
   los ejercicios sintéticos.
 - Tempo fijo; si el estudiante se salta compases, el reporte de compás se desfasa.
+- El error en ms de una red con ancla tocada (E10, E13, E16, E18) se mide en el inicio tocado real, que en
+  uso no se conoce: es optimista. La regla, el híbrido y las redes con ancla en la partitura no tienen esa
+  ventaja (ver E20).
 - Nada de esto se ha evaluado todavía con V2N y la CRNN reales: las salidas de los detectores son simuladas
   (calibradas con el F1 publicado, D1 y D7).
 - valid tiene solo 4 grabaciones sintéticas (o 2 de PianoVAM): diferencias menores que ~2 desviaciones

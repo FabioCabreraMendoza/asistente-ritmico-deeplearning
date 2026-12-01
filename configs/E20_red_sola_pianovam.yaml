@@ -1,15 +1,19 @@
 experimento: E20_red_sola_pianovam
 pregunta: >
-  En E18, con 96 grabaciones de PianoVAM + MAESTRO, la red empata con la regla en los ms (67 contra 66) y
-  su F1 de avisos (0.681) parece empatar con el del híbrido B (0.686). Pero esos dos números no se midieron
-  igual (la red, sin agrupar por nota y contra etiquetas en el inicio tocado). Medidas igual, ¿la red sola
-  alcanza al híbrido B? ¿Y con 192 grabaciones?
+  En E18, con 96 grabaciones de PianoVAM + MAESTRO, la red (ancla tocada) parecía empatar con la regla en
+  los ms (67 contra 66). Pero esos 67 ms se leen en el inicio tocado REAL, que en uso nadie le da a la red;
+  la regla, en cambio, encuentra el inicio sola. Medidas igual (avisos por nota, etiquetas en el inicio
+  escrito, cada una ubicando sus propios ms), ¿alguna red sola alcanza al híbrido B? ¿Y con 192 grabaciones?
 hipotesis: >
-  Con 96, empate o ligera ventaja del híbrido B: los ms de la red y de la regla son parecidos, y la red pierde
-  un poco al ubicar el inicio tocado (lo hace con su propio estado). Con 192 la red mide mejor (la curva de
-  E18 baja ~10 ms por cada duplicación) y la red sola debería pasar al híbrido. 192 usa todo PianoVAM train
-  + ext-train (81, incluye 8 principiantes) y completa con MAESTRO (111): no son partes iguales como en E18.
-  Columnas: valid_red_nota_* (red sola) contra valid_hibrido_nota_* (híbrido B), mismas etiquetas.
+  Control de 12 grabaciones en CPU: la red con ancla tocada, obligada a ubicar el inicio con su propio
+  estado, se hunde (avisos 0.47 contra 0.64 del híbrido; 152 ms). Así que la red sola justa es la de ancla
+  en la partitura, que pone los ms en el inicio escrito (lo ve en la entrada). En E13 (6 grabaciones) esa
+  red era peor e inestable (137 ms); con 96 y 192 debería mejorar mucho (en partituras, E17, con datos
+  suficientes ya mide mejor que la regla), pero probablemente sin pasar al híbrido B, porque en PianoVAM
+  las notas son cortas y densas. pv_maestro_96 repite la configuración de E18 (misma huella): es el control
+  (F1 macro ~0.780). 192 usa todo PianoVAM train + ext-train (81, con 8 principiantes) y completa con
+  MAESTRO (111).
+  Columnas: valid_red_nota_* (red sola) contra valid_hibrido_nota_* (híbrido), mismas etiquetas.
 base: base.yaml
 comunes:  # los mismos que E18_escala_maestro
   datos.fuente: pianovam_midi+maestro_midi
@@ -24,7 +28,9 @@ comunes:  # los mismos que E18_escala_maestro
   modelo.oculto: 256
   aumentos.desfase_av_ms: 120
 semillas: [1, 2, 3]
-variantes:
+variantes:  # en este orden: primero las de 96 (unos 80 min en una T4), luego las de 192 (unas 2 h 40 min)
   regla: {modelo.tipo: regla, modelo.ancla_dev: partitura, datos.n_train: 12}
-  pv_maestro_96: {datos.n_train: 96}
+  pv_maestro_96: {datos.n_train: 96}  # ancla tocada: híbrido B (control de E18)
+  pv_maestro_96_partitura: {datos.n_train: 96, modelo.ancla_dev: partitura}  # red sola justa
   pv_maestro_192: {datos.n_train: 192, datos.usar_ext_train: true}
+  pv_maestro_192_partitura: {datos.n_train: 192, datos.usar_ext_train: true, modelo.ancla_dev: partitura}
