@@ -150,6 +150,9 @@ def test_regla_con_entradas_perfectas():
 def test_compas_y_tiempo():
     assert compas_y_tiempo(2.0, 120) == (2, 1.0)  # pulso 4 -> compás 2, tiempo 1
     assert compas_y_tiempo(0.75, 120) == (1, 2.5)
+    # 1.99 s a 120 BPM = pulso 3.98: sin redondeo es "tiempo 4.98" del compás 1; con semicorcheas, compás 2
+    assert compas_y_tiempo(1.99, 120)[0] == 1
+    assert compas_y_tiempo(1.99, 120, resolucion=0.25) == (2, 1.0)
 
 
 def test_reporte_y_nombres():
@@ -312,3 +315,43 @@ def test_regla_escribe_desviacion_en_el_ancla():
     _, d_t = predecir_regla(X, ancla="tocado")
     _, d_p = predecir_regla(X, ancla="partitura")
     assert d_t[8, k] == pytest.approx(1.2) and d_p[5, k] == pytest.approx(1.2)
+
+
+# ------------------------------------------------------------------ reporte híbrido
+def test_reporte_hibrido_texto_y_resumen():
+    from asistente.reporte import reporte_hibrido, resumen, texto_reporte
+
+    T, bpm = 100, 75.0  # 75 BPM: un pulso cada 0.8 s = 20 pasos
+    X = np.zeros((T, 264), np.float32)
+    est = np.zeros((T, 88), int)
+    S = RAMAS["partitura"].start
+    k_ok, k_tarde, k_omit, k_agr = 39, 41, 43, 45  # Do4, Re4, Mi4, Fa#4
+    X[0:15, S + k_ok] = 1  # compás 1, tiempo 1: bien
+    X[0, RAMAS["audio"].start + k_ok] = 0.9
+    est[0:15, k_ok] = CORRECTA
+    X[20:35, S + k_tarde] = 1  # tiempo 2: escrita en 20, tocada en 23 (120 ms tarde)
+    X[23, RAMAS["audio"].start + k_tarde] = 0.9
+    est[23:38, k_tarde] = CORRECTA
+    X[40:55, S + k_omit] = 1  # tiempo 3: no se toca
+    est[40:55, k_omit] = OMITIDA
+    est[90:96, k_agr] = AGREGADA  # compás 2 (paso 90 = 3.6 s = pulso 4.5): de más
+    av = reporte_hibrido(est, X, bpm, pulsos_compas=4)
+    assert [(a.tipo, a.nota, a.compas) for a in av] == [
+        ("tarde", "Re4", 1),
+        ("omitida", "Mi4", 1),
+        ("agregada", "Fa#4", 2),
+    ]
+    assert av[0].ms == pytest.approx(120) and av[0].tiempo == pytest.approx(2.0)
+    res = resumen(av, X[:, RAMAS["partitura"]])
+    assert res == dict(escritas=3, bien=1, omitida=1, agregada=1, tarde=1, temprano=0)
+    txt = texto_reporte(av, res, bpm, 4)
+    assert "Re4: 120 ms tarde" in txt and "Mi4: no se tocó" in txt and "Compás 2:" in txt
+    assert "Bien: 1" in txt
+
+
+def test_reporte_sin_errores():
+    from asistente.reporte import resumen, texto_reporte
+
+    S = np.zeros((10, 88))
+    S[0:5, 39] = 1
+    assert "¡Sin errores!" in texto_reporte([], resumen([], S), 60.0)

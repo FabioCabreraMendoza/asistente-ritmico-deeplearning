@@ -1,14 +1,21 @@
 """Lo que el asistente le muestra al estudiante: tecla, compás, tiempo y tipo de error.
 
+Recomendado: `reporte_hibrido` + `texto_reporte` (E11-E13). `reportar_errores` es el reporte original
+del notebook (lee la desviación de la red en el inicio de cada tramo 'correcta').
+
 El segundo del error se pasa a tiempo musical con el tempo: pulso = t * BPM / 60. Asume tempo fijo
 y que el estudiante toca de corrido (si salta o repite compases la correspondencia se desfasa).
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
-from .constantes import CLASES, LA0, NOMBRES_NOTA
+from .constantes import CLASES, LA0, NOMBRES_NOTA, RAMAS, UNIDAD_DEV_MS
+from .linea_base import predecir_regla
+from .metricas import avisos, inicios_partitura
 
 
 def nombre_nota(k: int) -> str:
@@ -16,9 +23,13 @@ def nombre_nota(k: int) -> str:
     return f"{NOMBRES_NOTA[m % 12]}{m // 12 - 1}"
 
 
-def compas_y_tiempo(t_s: float, bpm: float, pulsos_compas: int = 4):
-    """Segundo -> (compás desde 1, tiempo desde 1 con decimales)."""
+def compas_y_tiempo(t_s: float, bpm: float, pulsos_compas: int = 4, resolucion: float | None = None):
+    """Segundo -> (compás desde 1, tiempo desde 1 con decimales). Con `resolucion` (en pulsos, p. ej. 0.25 =
+    semicorchea) el pulso se redondea ANTES de separar compás y tiempo: así 4.98 no se muestra como "tiempo 5"
+    de un compás de 4, sino como tiempo 1 del compás siguiente."""
     pulso = t_s * bpm / 60.0
+    if resolucion:
+        pulso = round(pulso / resolucion) * resolucion
     return int(pulso // pulsos_compas) + 1, pulso % pulsos_compas + 1
 
 
@@ -41,3 +52,98 @@ def reportar_errores(
             txt = CLASES[c]
         filas.append((t, f"compás {compas}, tiempo {tiempo:.1f} ({t:.2f} s) · {nombre_nota(int(k))}: {txt}"))
     return [f for _, f in sorted(filas)]
+
+
+# ---------------------------------------------------------------------------------------------
+# Reporte híbrido (E11-E13): la red decide QUÉ pasó con cada nota (correcta, omitida, agregada) y
+# la regla mide CUÁNTOS ms en el inicio escrito de la partitura. Usa la misma función `avisos` con
+# la que se mide el F1 de avisos: lo que ve el estudiante es exactamente lo que se evaluó.
+# ---------------------------------------------------------------------------------------------
+@dataclass
+class Aviso:
+    tipo: str  # omitida | agregada | tarde | temprano
+    tecla: int
+    paso: int
+    t_s: float
+    compas: int
+    tiempo: float
+    ms: float | None = None
+
+    @property
+    def nota(self) -> str:
+        return nombre_nota(self.tecla)
+
+    def texto(self) -> str:
+        if self.tipo == "omitida":
+            que = "no se tocó"
+        elif self.tipo == "agregada":
+            que = "se tocó pero no está en la partitura"
+        else:
+            que = f"{abs(self.ms):.0f} ms {'tarde' if self.tipo == 'tarde' else 'antes de tiempo'}"
+        return f"tiempo {_tiempo(self.tiempo)} · {self.nota}: {que}"
+
+
+def _tiempo(x: float) -> str:
+    return f"{x:.2f}".rstrip("0").rstrip(".")  # 2 -> "2", 2.5 -> "2.5", 2.25 -> "2.25"
+
+
+def construir_reporte(
+    estado,
+    dev_ms,
+    bpm: float,
+    pulsos_compas: int = 4,
+    paso_s: float = 0.04,
+    tol_ms: float = 50.0,
+    min_pasos: int = 1,
+    partitura=None,
+    mask_inicio=None,
+) -> list:
+    """Avisos ordenados en el tiempo. `partitura` (T,88): leer la desviación en los inicios escritos (híbrido).
+    `mask_inicio`: usar las etiquetas reales (para comparar con lo que de verdad pasó)."""
+    out = []
+    for tipo, k, i in avisos(
+        np.asarray(estado),
+        np.asarray(dev_ms),
+        tol_ms,
+        mask_inicio=mask_inicio,
+        min_pasos=min_pasos,
+        partitura=partitura,
+    ):
+        t = i * paso_s
+        compas, tiempo = compas_y_tiempo(t, bpm, pulsos_compas, resolucion=0.25)
+        ms = float(dev_ms[i, k]) if tipo in ("tarde", "temprano") else None
+        out.append(Aviso(tipo, int(k), int(i), t, compas, tiempo, ms))
+    return sorted(out, key=lambda a: (a.paso, a.tecla))
+
+
+def reporte_hibrido(
+    estado, X, bpm: float, pulsos_compas: int = 4, paso_s: float = 0.04, tol_ms: float = 50.0, min_pasos: int = 1
+) -> list:
+    """estado: (T,88) predicho por la red (cualquier ancla). X: (T,264) entradas. Los ms los mide la regla."""
+    _, dev = predecir_regla(X, paso_s, ancla="partitura")
+    return construir_reporte(
+        estado, dev * UNIDAD_DEV_MS, bpm, pulsos_compas, paso_s, tol_ms, min_pasos, partitura=X[:, RAMAS["partitura"]]
+    )
+
+
+def resumen(avisos_: list, partitura) -> dict:
+    """Conteos para el encabezado del reporte. 'bien' = notas escritas sin aviso de omitida ni de tiempo."""
+    escritas = int(inicios_partitura(partitura).sum())
+    c = {t: sum(a.tipo == t for a in avisos_) for t in ("omitida", "agregada", "tarde", "temprano")}
+    return dict(escritas=escritas, bien=max(0, escritas - c["omitida"] - c["tarde"] - c["temprano"]), **c)
+
+
+def texto_reporte(avisos_: list, res: dict, bpm: float, pulsos_compas: int = 4) -> str:
+    """Texto para el estudiante: resumen y avisos agrupados por compás."""
+    fuera = res["tarde"] + res["temprano"]
+    lineas = [
+        f"Ejercicio a {bpm:.0f} BPM en {pulsos_compas}/4. Notas escritas: {res['escritas']}.",
+        f"  Bien: {res['bien']} · No tocadas: {res['omitida']} · De más: {res['agregada']} · "
+        f"Fuera de tiempo: {fuera} ({res['tarde']} tarde, {res['temprano']} antes)",
+    ]
+    if not avisos_:
+        lineas.append("  ¡Sin errores!")
+    for compas in sorted({a.compas for a in avisos_}):
+        lineas.append(f"Compás {compas}:")
+        lineas += [f"  - {a.texto()}" for a in avisos_ if a.compas == compas]
+    return "\n".join(lineas)
