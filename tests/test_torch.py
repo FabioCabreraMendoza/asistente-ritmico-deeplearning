@@ -202,3 +202,23 @@ def test_barrido_salta_corridas_hechas(tmp_path):
     assert len(correr_barrido(str(tmp_path / "b.yaml"), reg, str(tmp_path / "res"), saltar_hechas=True)) == 0
     f = correr_barrido(str(tmp_path / "b.yaml"), reg, str(tmp_path / "res"), cambios_extra={"datos.dur_s": 9})
     assert len(f) == 1 and "torch" in f[0]
+
+
+def test_barrido_guarda_los_pesos(tmp_path):
+    import yaml
+
+    from asistente.experimento import correr_barrido
+
+    (tmp_path / "base.yaml").write_text(
+        yaml.safe_dump({"datos": {"n_train": 2, "n_valid": 1, "n_test": 1, "dur_s": 8}, "entrenamiento": {"epocas": 1}})
+    )
+    (tmp_path / "b.yaml").write_text(
+        yaml.safe_dump(
+            {"experimento": "P", "base": "base.yaml", "semillas": [1], "variantes": {"red": {"modelo.oculto": 8}}}
+        )
+    )
+    f = correr_barrido(str(tmp_path / "b.yaml"), "", str(tmp_path / "res"), guardar_modelo=True)
+    pesos = list((tmp_path / "res" / "P" / "red" / "s1").glob("modelo_*.pt"))
+    assert len(pesos) == 1 and f[0]["parametros"] > 0
+    m = AsistenteRitmo(C.Modelo(oculto=8))
+    m.load_state_dict(torch.load(pesos[0]))  # se puede volver a cargar

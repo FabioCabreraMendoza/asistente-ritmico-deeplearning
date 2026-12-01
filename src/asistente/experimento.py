@@ -171,10 +171,12 @@ def correr_barrido(
     semillas: list | None = None,
     cambios_extra: dict | None = None,
     saltar_hechas: bool = False,
+    guardar_modelo: bool = False,
 ) -> list:
     """`cambios_extra` se aplica a todas las variantes (p. ej. las carpetas de datos en Colab).
     `saltar_hechas`: no repite una corrida que ya está en el registro con la misma configuración
-    (para retomar un barrido largo si Colab se desconecta)."""
+    (para retomar un barrido largo si Colab se desconecta). `guardar_modelo`: guarda los pesos de la mejor
+    época de cada red en su carpeta de resultados (unos 4 MB con 256 unidades)."""
     from .datos import armar_grabaciones
 
     ruta = Path(ruta)
@@ -199,7 +201,7 @@ def correr_barrido(
             if clave not in cache:  # mismas grabaciones para todas las variantes con los mismos datos
                 cache[clave] = armar_grabaciones(cfg)
             print(f"-- {nombre} | semilla {s}")
-            f = correr(cfg, b["experimento"], nombre, cambios, registro, resultados, splits=cache[clave])
+            f = correr(cfg, b["experimento"], nombre, cambios, registro, resultados, cache[clave], guardar_modelo)
             print(
                 f"   valid: F1 macro {f['valid_f1_macro']:.3f} | F1 avisos {f['valid_f1_avisos']:.3f}"
                 f" | MAE {f['valid_mae_ms']:.1f} ms (predecir 0: {f['valid_mae0_ms']:.1f}) | {f['segundos']} s"
@@ -222,12 +224,14 @@ def main(argv=None):
     ap.add_argument("--registro", default=REGISTRO)
     ap.add_argument("--resultados", default=RESULTADOS)
     ap.add_argument("--experimento", default="manual")
-    ap.add_argument("--guardar-modelo", action="store_true")
+    ap.add_argument("--guardar-modelo", action="store_true", help="guardar los pesos de cada red entrenada")
     ap.add_argument("--saltar-hechas", action="store_true", help="barrido: no repetir corridas ya registradas")
     a = ap.parse_args(argv)
     if a.barrido:
         cambios = {k: _valor(v) for k, v in (kv.split("=", 1) for kv in a.set)}
-        correr_barrido(a.barrido, a.registro, a.resultados, a.solo, a.semillas, cambios, a.saltar_hechas)
+        correr_barrido(
+            a.barrido, a.registro, a.resultados, a.solo, a.semillas, cambios, a.saltar_hechas, a.guardar_modelo
+        )
         return
     if not a.config:
         ap.error("falta el YAML de la corrida o --barrido")
