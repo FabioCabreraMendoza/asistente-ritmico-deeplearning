@@ -31,17 +31,18 @@ def armar_grabaciones(cfg: Config) -> dict:
     metronomo = cfg.simulacion.modo == "desde_partitura"
     if cfg.simulacion.modo not in ("desde_tocado", "desde_partitura"):
         raise ValueError(f"simulacion.modo desconocido: {cfg.simulacion.modo}")
-    if d.fuente == "sintetica":
-        crear = ejercicio_sintetico if metronomo else grabacion_sintetica
+    fuentes = {"train": d.fuente, "valid": d.fuente_eval or d.fuente, "test": d.fuente_eval or d.fuente}
+    if all(f in ("sintetica", "partituras", "mixta") for f in fuentes.values()):
+        if not metronomo and any(f != "sintetica" for f in fuentes.values()):
+            raise ValueError("las partituras reales se usan en modo metrónomo: simulacion.modo = desde_partitura")
         out = {}
         for j, split in enumerate(SPLITS):
-            rng = np.random.default_rng([d.semilla_datos, j])
             perfil = d.perfil_train if split == "train" else d.perfil_eval
             desfase = 0.0 if split == "train" else d.desfase_av_ms_eval
-            out[split] = [
-                crear(rng, i, d.dur_s, d.paso_s, _perfil_de(perfil, i), d.detector, desfase) for i in range(n[split])
-            ]
+            out[split] = _grabaciones_de(fuentes[split], cfg, split, j, n[split], perfil, desfase, metronomo)
         return out
+    if d.fuente_eval and d.fuente_eval != d.fuente:
+        raise ValueError("fuente_eval distinta solo se admite entre sintetica, partituras y mixta")
     if metronomo:
         raise ValueError("PianoVAM no tiene partitura ni metrónomo: usar simulacion.modo = desde_tocado")
     from . import pianovam  # importa dependencias pesadas solo si hacen falta
@@ -51,6 +52,21 @@ def armar_grabaciones(cfg: Config) -> dict:
     if d.fuente == "pianovam":
         return pianovam.grabaciones_reales(cfg, n)
     raise ValueError(f"fuente desconocida: {d.fuente}")
+
+
+def _grabaciones_de(
+    fuente: str, cfg: Config, split: str, j: int, n: int, perfil: str, desfase: float, metronomo: bool
+) -> list:
+    d = cfg.datos
+    n_part = n if fuente == "partituras" else (n // 2 if fuente == "mixta" else 0)
+    rng = np.random.default_rng([d.semilla_datos, j])  # igual que antes: las sintéticas no cambian
+    crear = ejercicio_sintetico if metronomo else grabacion_sintetica
+    out = [crear(rng, i, d.dur_s, d.paso_s, _perfil_de(perfil, i), d.detector, desfase) for i in range(n - n_part)]
+    if n_part:
+        from .partituras import ejercicios_de_partituras
+
+        out += ejercicios_de_partituras(cfg, split, n_part, perfil, desfase, j)
+    return out
 
 
 def preparar(g: dict, cfg: Config, rng: np.random.Generator, entrenamiento: bool):
