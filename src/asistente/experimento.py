@@ -70,6 +70,11 @@ def correr(
     fila.update(evaluar_completo(pred, info["ds_va"].datos, cfg, "valid"))
     if cfg.modelo.tipo != "regla":
         fila.update(evaluar_hibrido(pred, cfg, splits["valid"], info["ds_va"]))
+    elif cfg.modelo.ancla_dev == "partitura":  # la regla con avisos por nota escrita (E14)
+        from .entrenamiento import evaluar
+
+        r = evaluar(pred, info["ds_va"].datos, cfg, por_nota=True)
+        fila.update({f"valid_nota_{k}": r[k] for k in ("f1_avisos", "prec_avisos", "rec_avisos")})
     if cfg.evaluacion.usar_test:
         from .datos import Ventanas
 
@@ -108,9 +113,22 @@ def evaluar_hibrido(pred, cfg: C.Config, grabaciones_valid: list, ds_va) -> dict
     datos = ds_va.datos
     if cfg.modelo.ancla_dev != "partitura":
         datos = Ventanas(grabaciones_valid, cfg_p, False, semilla=ds_va.semilla).datos
-    hib = evaluar(predictor_hibrido(pred, cfg_p), datos, cfg_p)
-    claves = ("f1_avisos", "mae_desv_ms", "mae_ms", "f1_aviso_tarde", "f1_aviso_temprano")
-    return {f"valid_hibrido_{k}": hib[k] for k in claves}
+    claves = (
+        "f1_avisos",
+        "prec_avisos",
+        "rec_avisos",
+        "mae_desv_ms",
+        "mae_ms",
+        "f1_aviso_tarde",
+        "f1_aviso_temprano",
+        "f1_aviso_omitida",
+        "f1_aviso_agregada",
+    )
+    out = {}
+    for prefijo, por_nota in (("valid_hibrido_", False), ("valid_hibrido_nota_", True)):
+        hib = evaluar(predictor_hibrido(pred, cfg_p), datos, cfg_p, por_nota=por_nota)
+        out.update({f"{prefijo}{k}": hib[k] for k in claves})
+    return out
 
 
 def variantes_de_barrido(barrido: dict) -> dict:

@@ -355,3 +355,35 @@ def test_reporte_sin_errores():
     S = np.zeros((10, 88))
     S[0:5, 39] = 1
     assert "¡Sin errores!" in texto_reporte([], resumen([], S), 60.0)
+
+
+# ------------------------------------------------------------------ avisos por nota escrita (E14)
+def test_avisos_por_nota_quita_repeticiones():
+    from asistente.metricas import avisos_por_nota
+
+    T = 80
+    S = np.zeros((T, 88))
+    est = np.zeros((T, 88), int)
+    dev = np.zeros((T, 88))
+    # Nota 1 (tecla 10): escrita 10-20, tocada antes (7-17). La red marca 'agregada' en 7-9 y 'correcta' después.
+    S[10:20, 10] = 1
+    est[7:10, 10] = AGREGADA
+    est[10:17, 10] = CORRECTA
+    dev[10, 10] = -120.0
+    # Nota 2 (tecla 20): bordes inestables, omitida/correcta alternadas; mayoría tocada; desviación 70 ms.
+    S[30:40, 20] = 1
+    est[30:40, 20] = CORRECTA
+    est[30:32, 20] = OMITIDA
+    est[35:37, 20] = OMITIDA
+    dev[30, 20] = 70.0
+    # Nota 3 (tecla 30): no se toca.
+    S[50:58, 30] = 1
+    est[50:58, 30] = OMITIDA
+    # Nota de más real (tecla 40, sin nota escrita cerca), partida en dos tramos con un hueco de 1 paso.
+    est[60:63, 40] = AGREGADA
+    est[64:67, 40] = AGREGADA
+    av = sorted(avisos_por_nota(est, dev, S, 50))
+    assert av == sorted([("temprano", 10, 10), ("tarde", 20, 30), ("omitida", 30, 50), ("agregada", 40, 60)])
+    # Por tramos, la misma situación da avisos repetidos
+    por_tramos = avisos(est, dev, 50, partitura=S)
+    assert len(por_tramos) > len(av)

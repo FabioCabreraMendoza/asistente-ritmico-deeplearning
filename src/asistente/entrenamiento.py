@@ -15,7 +15,7 @@ from .config import Config
 from .constantes import CLASES, RAMAS, UNIDAD_DEV_MS
 from .datos import Ventanas
 from .linea_base import predecir_regla
-from .metricas import avisos, emparejar_avisos, f1_macro, f1_por_clase, mae_ms
+from .metricas import avisos, avisos_por_nota, emparejar_avisos, f1_macro, f1_por_clase, mae_ms
 from .modelo import AsistenteRitmo
 
 
@@ -108,7 +108,7 @@ def predecir_grabacion(modelo, X: np.ndarray, W: int, H: int, device: str, apaga
     return prob / cuenta[:, :, None], dev / cuenta
 
 
-def evaluar(predictor, datos: list, cfg: Config, apagar=()) -> dict:
+def evaluar(predictor, datos: list, cfg: Config, apagar=(), por_nota: bool = False) -> dict:
     """predictor(X, apagar) -> (estado (T,88), dev (T,88) en 100 ms). datos: lista de (X, est, dev, m)."""
     Y, P, DP, DR, M, av_p, av_r = [], [], [], [], [], [], []
     tol, tolp, minp = cfg.evaluacion.tol_ms, cfg.evaluacion.tol_evento_pasos, cfg.evaluacion.min_pasos_aviso
@@ -118,9 +118,11 @@ def evaluar(predictor, datos: list, cfg: Config, apagar=()) -> dict:
         DP.append(d_pred.ravel()), DR.append(dev.ravel()), M.append(m.ravel())
         # la tecla se marca con el número de grabación para no emparejar avisos de grabaciones distintas
         S = X[:, RAMAS["partitura"]] if cfg.modelo.ancla_dev == "partitura" else None
-        av_p += [
-            (t, r * 1000 + k, i) for t, k, i in avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp, partitura=S)
-        ]
+        if por_nota and S is not None:
+            lista = avisos_por_nota(e_pred, d_pred * UNIDAD_DEV_MS, S, tol, min_pasos=minp)
+        else:
+            lista = avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp, partitura=S)
+        av_p += [(t, r * 1000 + k, i) for t, k, i in lista]
         av_r += [(t, r * 1000 + k, i) for t, k, i in avisos(est, dev * UNIDAD_DEV_MS, tol, mask_inicio=m)]
     f1 = f1_por_clase(np.concatenate(Y), np.concatenate(P))
     DP_, DR_, M_ = np.concatenate(DP), np.concatenate(DR), np.concatenate(M)
@@ -133,6 +135,8 @@ def evaluar(predictor, datos: list, cfg: Config, apagar=()) -> dict:
         mae_desv_ms=mae_ms(DP_, DR_, M_, solo_desde_ms=tol),  # solo notas realmente desviadas
         mae0_desv_ms=mae_ms(np.zeros_like(DR_), DR_, M_, solo_desde_ms=tol),
         f1_avisos=av["global"]["f1"],
+        prec_avisos=av["global"]["precision"],
+        rec_avisos=av["global"]["recall"],
         **{f"f1_aviso_{t}": av[t]["f1"] for t in ("omitida", "agregada", "tarde", "temprano")},
     )
     return res

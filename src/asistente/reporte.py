@@ -15,7 +15,7 @@ import numpy as np
 
 from .constantes import CLASES, LA0, NOMBRES_NOTA, RAMAS, UNIDAD_DEV_MS
 from .linea_base import predecir_regla
-from .metricas import avisos, inicios_partitura
+from .metricas import avisos, avisos_por_nota, inicios_partitura
 
 
 def nombre_nota(k: int) -> str:
@@ -97,18 +97,24 @@ def construir_reporte(
     min_pasos: int = 1,
     partitura=None,
     mask_inicio=None,
+    por_nota: bool = False,
 ) -> list:
     """Avisos ordenados en el tiempo. `partitura` (T,88): leer la desviación en los inicios escritos (híbrido).
-    `mask_inicio`: usar las etiquetas reales (para comparar con lo que de verdad pasó)."""
+    `mask_inicio`: usar las etiquetas reales (para comparar con lo que de verdad pasó). `por_nota`: un aviso
+    como mucho por nota escrita (`metricas.avisos_por_nota`)."""
     out = []
-    for tipo, k, i in avisos(
-        np.asarray(estado),
-        np.asarray(dev_ms),
-        tol_ms,
-        mask_inicio=mask_inicio,
-        min_pasos=min_pasos,
-        partitura=partitura,
-    ):
+    if por_nota and partitura is not None and mask_inicio is None:
+        lista = avisos_por_nota(np.asarray(estado), np.asarray(dev_ms), partitura, tol_ms, min_pasos)
+    else:
+        lista = avisos(
+            np.asarray(estado),
+            np.asarray(dev_ms),
+            tol_ms,
+            mask_inicio=mask_inicio,
+            min_pasos=min_pasos,
+            partitura=partitura,
+        )
+    for tipo, k, i in lista:
         t = i * paso_s
         compas, tiempo = compas_y_tiempo(t, bpm, pulsos_compas, resolucion=0.25)
         ms = float(dev_ms[i, k]) if tipo in ("tarde", "temprano") else None
@@ -117,12 +123,27 @@ def construir_reporte(
 
 
 def reporte_hibrido(
-    estado, X, bpm: float, pulsos_compas: int = 4, paso_s: float = 0.04, tol_ms: float = 50.0, min_pasos: int = 1
+    estado,
+    X,
+    bpm: float,
+    pulsos_compas: int = 4,
+    paso_s: float = 0.04,
+    tol_ms: float = 50.0,
+    min_pasos: int = 1,
+    por_nota: bool = False,
 ) -> list:
     """estado: (T,88) predicho por la red (cualquier ancla). X: (T,264) entradas. Los ms los mide la regla."""
     _, dev = predecir_regla(X, paso_s, ancla="partitura")
     return construir_reporte(
-        estado, dev * UNIDAD_DEV_MS, bpm, pulsos_compas, paso_s, tol_ms, min_pasos, partitura=X[:, RAMAS["partitura"]]
+        estado,
+        dev * UNIDAD_DEV_MS,
+        bpm,
+        pulsos_compas,
+        paso_s,
+        tol_ms,
+        min_pasos,
+        partitura=X[:, RAMAS["partitura"]],
+        por_nota=por_nota,
     )
 
 

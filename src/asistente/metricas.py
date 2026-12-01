@@ -91,6 +91,50 @@ def avisos(estado, dev_ms, tol_ms: float = 50.0, mask_inicio=None, min_pasos: in
     return out
 
 
+def avisos_por_nota(
+    estado, dev_ms, partitura, tol_ms: float = 50.0, min_pasos: int = 1, union_pasos: int = 2, radio_pasos: int = 8
+):
+    """Avisos por NOTA ESCRITA (lo que ve el estudiante; propuesta tras la demo del reporte).
+
+    - Cada nota de la partitura recibe como mucho un aviso: "omitida" si se predice omitida en la mayor
+      parte de su duración escrita; si no, "tarde"/"temprano" si |dev| >= tol_ms en su inicio escrito.
+    - "agregada": tramos predichos 'agregada' de la misma tecla separados por <= `union_pasos` se unen en
+      uno; se descarta el tramo si cae a <= `radio_pasos` (8 pasos = 320 ms, el radio de búsqueda de la
+      regla) de una nota escrita de la misma tecla que sí se tocó: es esa nota desplazada, no una nota de más.
+    """
+    estado = np.asarray(estado)
+    escrito = np.asarray(partitura) > 0.5
+    T = len(estado)
+    out, tocadas = [], {}
+    for i, k in zip(*np.nonzero(inicios_partitura(escrito))):
+        largo = _largo_tramo(escrito, i, k)
+        if (estado[i : i + largo, k] == OMITIDA).mean() >= 0.5:
+            out.append(("omitida", int(k), int(i)))
+            continue
+        tocadas.setdefault(int(k), []).append((int(i), int(i + largo)))
+        if abs(dev_ms[i, k]) >= tol_ms:
+            out.append(("tarde" if dev_ms[i, k] > 0 else "temprano", int(k), int(i)))
+    for k in range(estado.shape[1]):
+        agr = np.nonzero(estado[:, k] == AGREGADA)[0]
+        if not len(agr):
+            continue
+        tramos, ini, fin = [], agr[0], agr[0]
+        for j in agr[1:]:
+            if j - fin <= union_pasos + 1:
+                fin = j
+            else:
+                tramos.append((ini, fin + 1))
+                ini = fin = j
+        tramos.append((ini, fin + 1))
+        for a, b in tramos:
+            if b - a < min_pasos:
+                continue
+            cerca = any(a < f + radio_pasos and i0 - radio_pasos < b for i0, f in tocadas.get(k, []))
+            if not cerca and a < T:
+                out.append(("agregada", int(k), int(a)))
+    return out
+
+
 def emparejar_avisos(pred: list, real: list, tol_pasos: int = 2) -> dict:
     """Empareja avisos del mismo tipo y tecla a <= tol_pasos. Devuelve P/R/F1 por tipo y global."""
     res, TP, FP, FN = {}, 0, 0, 0

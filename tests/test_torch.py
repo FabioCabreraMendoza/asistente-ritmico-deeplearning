@@ -168,3 +168,14 @@ def test_valid_con_otra_ancla_tiene_las_mismas_entradas():
     (Xt, et, _, mt), (Xp, ep, _, mp) = Ventanas(g, cfg_t, False, 5).datos[0], Ventanas(g, cfg_p, False, 5).datos[0]
     assert np.array_equal(Xt, Xp) and np.array_equal(et, ep)  # mismas entradas y mismos estados
     assert abs(mt.sum() - mp.sum()) <= 2  # mismas notas emparejadas (salvo choques en la rejilla)
+
+
+def test_correr_agrega_columnas_por_nota(tmp_path):
+    from asistente.experimento import correr
+
+    cfg = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura"})
+    f = correr(cfg, "prueba", "v", registro="", resultados=str(tmp_path))
+    assert 0 <= f["valid_hibrido_nota_f1_avisos"] <= 1 and "valid_hibrido_prec_avisos" in f
+    cfg_r = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura", "modelo.tipo": "regla"})
+    f = correr(cfg_r, "prueba", "r", registro="", resultados=str(tmp_path))
+    assert 0 <= f["valid_nota_f1_avisos"] <= 1
