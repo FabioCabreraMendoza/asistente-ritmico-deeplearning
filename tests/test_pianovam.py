@@ -1,6 +1,7 @@
 """PianoVAM sin red: formato de metadata.json verificado el 29/11/2026 (esquinas como texto "x, y")."""
 
 import numpy as np
+import pytest
 
 from asistente.pianovam import _recortar, resumen_metadata, split_y_esquinas
 
@@ -52,3 +53,28 @@ def test_recortar():
     r = _recortar(n, 10.0)
     assert len(r) == 2 and r[1, 2] == 10.0
     assert len(_recortar(n, 0)) == 3
+
+
+def test_midi_dañado_se_descarga_de_nuevo(tmp_path):
+    """Colab (caché en Drive): el MIDI llegó dañado ("MThd not found"). Se reintenta con force_download."""
+    pretty_midi = pytest.importorskip("pretty_midi")
+    from asistente.pianovam import notas_midi_hf
+
+    bueno, malo = tmp_path / "bueno.mid", tmp_path / "malo.mid"
+    pm = pretty_midi.PrettyMIDI()
+    inst = pretty_midi.Instrument(0)
+    inst.notes.append(pretty_midi.Note(velocity=80, pitch=60, start=0.5, end=1.0))
+    pm.instruments.append(inst)
+    pm.write(str(bueno))
+    malo.write_bytes(b"\x00" * 64)
+    llamadas = []
+
+    def descargar(repo, ruta, repo_type, force_download=False):
+        llamadas.append(force_download)
+        return str(bueno if force_download else malo)
+
+    notas = notas_midi_hf("MIDI/x.mid", descargar)
+    assert llamadas == [False, True] and notas.shape == (1, 3) and notas[0, 0] == 60
+
+    with pytest.raises(RuntimeError, match="MIDI/x.mid"):
+        notas_midi_hf("MIDI/x.mid", lambda *a, **k: str(malo))

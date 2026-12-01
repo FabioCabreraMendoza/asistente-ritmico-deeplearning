@@ -100,6 +100,28 @@ def notas_desde_midi(path) -> np.ndarray:
     return np.array(sorted(n, key=lambda a: a[1]), dtype=np.float64).reshape(-1, 3)
 
 
+def notas_midi_hf(ruta: str, descargar=None) -> np.ndarray:
+    """Baja `ruta` de PianoVAM (Hugging Face) y lee sus notas.
+
+    Si el archivo de la caché está dañado (visto en Colab con la caché en Drive: "MThd not found"),
+    lo baja de nuevo con `force_download=True`. Si sigue sin leerse, falla con el nombre del archivo.
+    `descargar` permite reemplazar `hf_hub_download` en las pruebas.
+    """
+    if descargar is None:
+        from huggingface_hub import hf_hub_download as descargar
+    try:
+        return notas_desde_midi(descargar(REPO, ruta, repo_type="dataset"))
+    except Exception as e1:  # pretty_midi/mido lanzan OSError, EOFError, KeyError... según el daño
+        print(f"[PianoVAM] {ruta} no se pudo leer ({type(e1).__name__}: {e1}); se descarga de nuevo")
+        try:
+            return notas_desde_midi(descargar(REPO, ruta, repo_type="dataset", force_download=True))
+        except Exception as e2:
+            raise RuntimeError(
+                f"El MIDI {ruta} de PianoVAM sigue dañado tras descargarlo de nuevo ({e2}). "
+                "Si la caché de Hugging Face está en Drive, muévela al disco local (HF_HOME=/content/hf)."
+            ) from e2
+
+
 # --------------------------------------------------------------------------------- detectores
 _TRANS: dict = {}
 
@@ -201,15 +223,13 @@ def _recortar(notas: np.ndarray, max_dur_s: float) -> np.ndarray:
 
 
 def grabaciones_midi_con_detectores_simulados(cfg: Config, n: dict) -> dict:
-    from huggingface_hub import hf_hub_download
-
     d, pf = cfg.datos, PERFILES["pianovam"]
     out = {}
     for j, (split, lista) in enumerate(_elegir(cfg, n).items()):
         rng = np.random.default_rng([d.semilla_datos, 10 + j])
         out[split] = []
         for id_, rutas, _ in lista:
-            notas = _recortar(notas_desde_midi(hf_hub_download(REPO, rutas["MIDI"], repo_type="dataset")), d.max_dur_s)
+            notas = _recortar(notas_midi_hf(rutas["MIDI"]), d.max_dur_s)
             T = int(np.ceil((notas[:, 2].max() + 1.0) / d.paso_s))
             V, A = video_calibrado(notas, T, d.paso_s, rng, pf), audio_calibrado(notas, T, d.paso_s, rng, pf)
             if split != "train":
@@ -230,7 +250,7 @@ def grabaciones_reales(cfg: Config, n: dict, device="cuda") -> dict:
             if esq is None:
                 continue
             cache = f"{cfg.datos.raiz}/feats/{id_}.npz"
-            notas = notas_desde_midi(hf_hub_download(REPO, rutas["MIDI"], repo_type="dataset"))
+            notas = notas_midi_hf(rutas["MIDI"])
             if os.path.exists(cache):
                 z = np.load(cache)
                 V, A = z["V"], z["A"]
