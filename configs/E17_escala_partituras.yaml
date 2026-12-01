@@ -1,0 +1,27 @@
+experimento: E17_escala_partituras
+pregunta: >
+  E07 y E16 muestran que más datos ayudan. Con partituras reales de iniciación, ¿cuánto se gana al pasar
+  de 24 tramos de entrenamiento a 56 y a los 112 disponibles (61 obras)? ¿Se aplana la curva?
+hipotesis: >
+  Sube de forma clara de 24 a 56 y menos de 56 a 112 (rendimientos decrecientes). El F1 de avisos por nota
+  (lo que ve el estudiante) debería seguir la misma tendencia. Misma evaluación que E15: 16 tramos de 11
+  obras no vistas, perfil niño, híbrido A. 2 semillas por costo de cómputo (corridas de ~1 h en CPU).
+base: base.yaml
+comunes:
+  datos.fuente: partituras
+  datos.n_valid: 16
+  datos.n_test: 21
+  datos.perfil_train: mixto
+  datos.perfil_eval: nino
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  modelo.ancla_dev: partitura
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2]
+variantes:
+  regla: {modelo.tipo: regla, datos.n_train: 24}
+  partituras_24: {datos.n_train: 24}
+  partituras_56: {datos.n_train: 56}
+  partituras_112: {datos.n_train: 112}

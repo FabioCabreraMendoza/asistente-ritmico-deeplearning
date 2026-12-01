@@ -1,0 +1,28 @@
+experimento: E18_escala_maestro
+pregunta: >
+  E16 mostró que MAESTRO rinde para entrenar como PianoVAM. Escalando PianoVAM + MAESTRO en partes iguales
+  de 12 a 24 y 48 grabaciones (180 s cada una), ¿cuánto mejora la evaluación en PianoVAM? ¿Alcanza la red
+  a la regla midiendo los ms (66 ms)?
+hipotesis: >
+  Sigue subiendo con rendimientos decrecientes (E07, E16). Con 48 grabaciones, la red debería mejorar
+  sobre todo "de más" (agregada), la clase más débil en PianoVAM, y bajar su error en ms (96 ms con 12),
+  aunque probablemente sin llegar a la regla. Misma evaluación que E16: PianoVAM valid, híbrido B, avisos
+  por nota. 2 semillas por costo de cómputo.
+base: base.yaml
+comunes:
+  datos.fuente: pianovam_midi+maestro_midi
+  datos.fuente_eval: pianovam_midi
+  simulacion.modo: desde_tocado
+  datos.n_valid: 2
+  datos.n_test: 2
+  datos.max_dur_s: 180
+  evaluacion.min_pasos_aviso: 1
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2]
+variantes:
+  pv_maestro_12: {datos.n_train: 12}
+  pv_maestro_24: {datos.n_train: 24}
+  pv_maestro_48: {datos.n_train: 48}
