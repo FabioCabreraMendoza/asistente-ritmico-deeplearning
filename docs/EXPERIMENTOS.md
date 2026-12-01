@@ -554,11 +554,42 @@ precisión 0.39, F1 0.51). Los ms de las notas desviadas salen cerca de los real
 Hoy los avisos de omitida y agregada salen de los *tramos* que predice la red, celda por celda. El F1 de
 avisos ya penaliza esto, así que no cambia ninguna conclusión anterior, pero para el estudiante es ruido.
 
-**Propuesta (siguiente experimento):** avisos **por nota escrita**. Cada nota de la partitura recibe como mucho
+**Propuesta (hecha en E14):** avisos **por nota escrita**. Cada nota de la partitura recibe como mucho
 un aviso: "no se tocó" si la red predice omitida en la mayor parte de su duración escrita; si no, "N ms
 tarde/antes" con la medición de la regla. Un tramo "de más" no se avisa si empieza cerca de una nota escrita
 de la misma tecla que sí se tocó, porque es esa nota desplazada. Hay que medir si sube el F1 de avisos
 (sobre todo la precisión) en E11 y E12 antes de adoptarlo.
+
+### E14 — Avisos por nota escrita
+
+Respuesta al problema que mostró la demo del reporte (la misma nota avisada varias veces). Commit
+`f07dabd`: `metricas.avisos_por_nota`. Cada nota escrita recibe como mucho un aviso: "no se tocó" si se
+predice omitida en la mayor parte de su duración escrita; si no, "N ms tarde/antes" con la medición de la
+regla. Los tramos "de más" de una misma tecla separados por 2 pasos o menos se unen, y se descartan si caen
+a 320 ms o menos de una nota escrita de esa tecla que sí se tocó (es la misma nota desplazada). Se volvió a
+correr el mejor híbrido de cada dominio y la regla con ancla en la partitura; en la misma corrida se
+calculan los avisos por tramos (como antes) y por nota. 3 semillas.
+
+| Dominio | Método | F1 avisos: tramos → **por nota** | Precisión | Recall | F1 aviso omitida | F1 aviso de más |
+|---|---|---|---|---|---|---|
+| adulto (E11) | híbrido A | 0.707 → **0.836** (±0.027) | 0.596 → 0.821 | 0.871 → 0.852 | 0.58 → 0.85 | 0.72 → 0.81 |
+| adulto (E11) | regla | 0.537 → 0.739 | 0.393 → 0.671 | 0.847 → 0.823 | | |
+| niño (E12) | híbrido A | 0.554 → **0.698** (±0.020) | 0.468 → 0.698 | 0.680 → 0.698 | 0.46 → 0.77 | 0.47 → 0.63 |
+| niño (E12) | regla | 0.402 → 0.555 | 0.289 → 0.488 | 0.659 → 0.643 | | |
+| PianoVAM (E13) | híbrido B | 0.512 → **0.587** (±0.033) | 0.433 → 0.604 | 0.629 → 0.572 | 0.56 → 0.65 | 0.40 → 0.49 |
+| PianoVAM (E13) | regla | 0.307 → 0.356 | 0.211 → 0.276 | 0.562 → 0.499 | | |
+
+1. **Se confirma la hipótesis: avisar una vez por nota escrita sube mucho la precisión** (adulto
+   0.60 → 0.82, niño 0.47 → 0.70), y el recall casi no cambia. Es la mayor mejora en lo que ve el estudiante
+   desde E11, y no requiere reentrenar.
+2. Mejora sobre todo "no se tocó" (adulto 0.58 → 0.85; niño 0.46 → 0.77), que era el aviso que más se
+   repartía en pedazos.
+3. En PianoVAM la mejora es menor (+0.075) y el recall baja algo (0.63 → 0.57). Con notas cortas y densas,
+   la regla de "a 320 ms de una nota de la misma tecla" descarta a veces notas de más que eran reales.
+4. La regla también mejora con el mismo cambio, pero el híbrido le sigue ganando en los tres dominios
+   (adulto +0.10, niño +0.14, PianoVAM +0.23).
+5. **Decisión:** el reporte para el estudiante usa los avisos por nota. Las métricas de E00 a E13 se mantienen
+   por tramos para poder comparar entre sí; las nuevas columnas son `valid_hibrido_nota_*` y `valid_nota_*`.
 
 ## Síntesis (para el informe y la defensa)
 
@@ -621,6 +652,8 @@ de la misma tecla que sí se tocó, porque es esa nota desplazada. Hay que medir
 | E11 | Salida de desviación: regresión o intervalos × ancla tocada o en la partitura, más el híbrido | **hecho** |
 | E12 | El híbrido en el perfil niño | **hecho** |
 | E13 | El híbrido con notas reales de PianoVAM | **hecho** |
+| E14 | Avisos por nota escrita (un aviso como mucho por nota) | **hecho** |
+| E15 | Partituras reales de iniciación (Mutopia): entrenar con generadas, reales o mezcla | en curso |
 
 ## Limitaciones (para el informe)
 
