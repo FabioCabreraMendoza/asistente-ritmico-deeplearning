@@ -122,7 +122,7 @@ Decisiones de diseño que no son obvias:
 
 ## 10. Pendientes (en orden)
 
-1. Correr `notebooks/Experimentos_colab.ipynb` en Colab con GPU (E00 y E01) y comparar con los números de CPU.
+1. Correr `notebooks/Experimentos_colab.ipynb` en Colab con GPU: E17 y E18 con 3 semillas (más `pv_maestro_96`). El registro queda en Drive (`experimentos_colab.csv`) y se suma con `scripts/unir_registros.py`; cada fila trae torch y GPU. `--set` apunta las carpetas de datos a Drive y `--saltar-hechas` retoma tras una desconexión.
 2. **Completar `DetectorVideo`** en `src/asistente/pianovam.py` (rama `feature/adaptador-v2n`).
 3. ~~Inspeccionar `metadata.json` y ajustar `split_y_esquinas`~~ **hecho** (D6). Las grabaciones Beginner solo están en ext-train y test.
 4. Confirmar `reg_onset_output` y medir el **desfase audio/video** (rama `feature/sincronizacion-av`); E06 mide cuánto importa.

@@ -179,3 +179,23 @@ def test_correr_agrega_columnas_por_nota(tmp_path):
     cfg_r = cfg_chica(**{"simulacion.modo": "desde_partitura", "modelo.ancla_dev": "partitura", "modelo.tipo": "regla"})
     f = correr(cfg_r, "prueba", "r", registro="", resultados=str(tmp_path))
     assert 0 <= f["valid_nota_f1_avisos"] <= 1
+
+
+def test_barrido_salta_corridas_hechas(tmp_path):
+    import yaml
+
+    from asistente.experimento import correr_barrido
+
+    (tmp_path / "base.yaml").write_text(
+        yaml.safe_dump({"datos": {"n_train": 2, "n_valid": 1, "n_test": 1, "dur_s": 8}, "entrenamiento": {"epocas": 1}})
+    )
+    (tmp_path / "b.yaml").write_text(
+        yaml.safe_dump(
+            {"experimento": "P", "base": "base.yaml", "semillas": [1], "variantes": {"regla": {"modelo.tipo": "regla"}}}
+        )
+    )
+    reg = str(tmp_path / "r.csv")
+    assert len(correr_barrido(str(tmp_path / "b.yaml"), reg, str(tmp_path / "res"))) == 1
+    assert len(correr_barrido(str(tmp_path / "b.yaml"), reg, str(tmp_path / "res"), saltar_hechas=True)) == 0
+    f = correr_barrido(str(tmp_path / "b.yaml"), reg, str(tmp_path / "res"), cambios_extra={"datos.dur_s": 9})
+    assert len(f) == 1 and "torch" in f[0]

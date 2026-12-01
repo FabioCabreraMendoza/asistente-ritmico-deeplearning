@@ -387,3 +387,22 @@ def test_avisos_por_nota_quita_repeticiones():
     # Por tramos, la misma situación da avisos repetidos
     por_tramos = avisos(est, dev, 50, partitura=S)
     assert len(por_tramos) > len(av)
+
+
+def test_unir_registros(tmp_path):
+    import subprocess
+    import sys
+
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    base = dict(fecha="1", experimento="E", variante="v", semilla="1", commit="x")
+    anotar(a, base)
+    anotar(b, base)
+    anotar(b, {**base, "semilla": "2", "gpu": "T4"})
+    r = subprocess.run(
+        [sys.executable, "scripts/unir_registros.py", str(b), "--registro", str(a)],
+        capture_output=True,
+        text=True,
+        env={"PYTHONPATH": "src"},
+    )
+    assert "1 filas nuevas" in r.stdout
+    assert [f["semilla"] for f in leer(a)] == ["1", "2"] and leer(a)[1]["gpu"] == "T4"

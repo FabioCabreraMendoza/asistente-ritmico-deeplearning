@@ -66,6 +66,7 @@ def correr(
         epocas=info["epocas"],
         mejor_epoca=info["mejor_epoca"],
         dispositivo=info["dispositivo"],
+        **_entorno(info["dispositivo"]),
     )
     fila.update(evaluar_completo(pred, info["ds_va"].datos, cfg, "valid"))
     if cfg.modelo.tipo != "regla":
@@ -142,13 +143,34 @@ def variantes_de_barrido(barrido: dict) -> dict:
     return variantes or {"base": {}}
 
 
+def _entorno(dispositivo: str) -> dict:
+    """Versión de torch y nombre de la GPU (reproducibilidad, CLAUDE.md 12.3)."""
+    import torch
+
+    gpu = torch.cuda.get_device_name(0) if dispositivo.startswith("cuda") and torch.cuda.is_available() else ""
+    return dict(torch=torch.__version__, gpu=gpu)
+
+
+def _hechas(registro: str, experimento: str) -> set:
+    from .registro import leer
+
+    if not registro or not Path(registro).exists():
+        return set()
+    return {(f["variante"], str(f["semilla"]), f["huella"]) for f in leer(registro) if f["experimento"] == experimento}
+
+
 def correr_barrido(
     ruta: str,
     registro: str = REGISTRO,
     resultados: str = RESULTADOS,
     solo: list | None = None,
     semillas: list | None = None,
+    cambios_extra: dict | None = None,
+    saltar_hechas: bool = False,
 ) -> list:
+    """`cambios_extra` se aplica a todas las variantes (p. ej. las carpetas de datos en Colab).
+    `saltar_hechas`: no repite una corrida que ya está en el registro con la misma configuración
+    (para retomar un barrido largo si Colab se desconecta)."""
     from .datos import armar_grabaciones
 
     ruta = Path(ruta)
@@ -156,6 +178,7 @@ def correr_barrido(
     base = C.leer_yaml(ruta.parent / b.get("base", "base.yaml"))
     base = C.aplicar_cambios(base, b.get("comunes") or {})
     variantes = variantes_de_barrido(b)
+    hechas = _hechas(registro, b["experimento"]) if saltar_hechas else set()
     if solo:
         variantes = {k: v for k, v in variantes.items() if k in solo}
     semillas = semillas or b.get("semillas") or [base.get("semilla", 7)]
@@ -164,7 +187,10 @@ def correr_barrido(
     filas, cache = [], {}
     for nombre, cambios in variantes.items():
         for s in semillas:
-            cfg = C.desde_dict(C.aplicar_cambios(base, {**cambios, "semilla": s}))
+            cfg = C.desde_dict(C.aplicar_cambios(base, {**cambios, **(cambios_extra or {}), "semilla": s}))
+            if (nombre, str(s), cfg.huella()) in hechas:
+                print(f"-- {nombre} | semilla {s}: ya está en el registro, se salta")
+                continue
             clave = json.dumps(cfg.a_dict()["datos"], sort_keys=True)
             if clave not in cache:  # mismas grabaciones para todas las variantes con los mismos datos
                 cache[clave] = armar_grabaciones(cfg)
@@ -193,9 +219,11 @@ def main(argv=None):
     ap.add_argument("--resultados", default=RESULTADOS)
     ap.add_argument("--experimento", default="manual")
     ap.add_argument("--guardar-modelo", action="store_true")
+    ap.add_argument("--saltar-hechas", action="store_true", help="barrido: no repetir corridas ya registradas")
     a = ap.parse_args(argv)
     if a.barrido:
-        correr_barrido(a.barrido, a.registro, a.resultados, a.solo, a.semillas)
+        cambios = {k: _valor(v) for k, v in (kv.split("=", 1) for kv in a.set)}
+        correr_barrido(a.barrido, a.registro, a.resultados, a.solo, a.semillas, cambios, a.saltar_hechas)
         return
     if not a.config:
         ap.error("falta el YAML de la corrida o --barrido")

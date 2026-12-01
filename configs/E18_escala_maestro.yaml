@@ -26,3 +26,4 @@ variantes:
   pv_maestro_12: {datos.n_train: 12}
   pv_maestro_24: {datos.n_train: 24}
   pv_maestro_48: {datos.n_train: 48}
+  pv_maestro_96: {datos.n_train: 96}  # solo en GPU (Colab): ~2 h por corrida en CPU

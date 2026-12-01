@@ -53,8 +53,11 @@ def main(argv=None):
     ap.add_argument("experimento")
     ap.add_argument("--registro", default="registro/experimentos.csv")
     ap.add_argument("--salida")
+    ap.add_argument("--dispositivo", help="solo filas de este dispositivo (cpu | cuda)")
     a = ap.parse_args(argv)
     filas = [f for f in leer(a.registro) if f["experimento"] == a.experimento]
+    if a.dispositivo:
+        filas = [f for f in filas if f.get("dispositivo", "").startswith(a.dispositivo)]
     if not filas:
         raise SystemExit(f"No hay filas de {a.experimento} en {a.registro}")
     t = tabla(filas)
