@@ -534,6 +534,32 @@ semillas.
    **el recomendado es el híbrido A** (`modelo.ancla_dev: partitura`). Para entrenar o evaluar con PianoVAM
    (`pianovam_midi` o `pianovam`), usar el híbrido B (`modelo.ancla_dev: tocado`).
 
+### Reporte para el estudiante (híbrido) y lo que mostró la demo
+
+`reporte.reporte_hibrido` y `texto_reporte` (commit `f769814`) llevan el híbrido A al texto que ve el
+estudiante: un resumen (bien, no tocadas, de más, fuera de tiempo) y los avisos agrupados por compás, con el
+BPM y el compás de la partitura. Usa la misma función que el F1 de avisos, así que lo que ve el estudiante es
+exactamente lo que se mide. Ejemplo completo: [`ejemplo_reporte.md`](ejemplo_reporte.md)
+(`python scripts/demo_reporte.py`; perfil niño, modelo de demo con 12 grabaciones y 40 épocas, F1 macro 0.654).
+
+**En ese ejercicio:** 72 avisos del asistente contra 37 errores reales. Coinciden 28 (recall 0.76,
+precisión 0.39, F1 0.51). Los ms de las notas desviadas salen cerca de los reales (175 → 160 ms, 258 → 240 ms).
+
+**El problema que mostró la demo: la misma nota se avisa varias veces.**
+- Una nota adelantada aparece como "se tocó pero no está en la partitura" (el pedazo tocado antes del
+  inicio escrito) **y además** como "N ms antes de tiempo".
+- Una nota con bordes inestables aparece como "no se tocó" en varios pedazos (Si4 en el compás 8: tres
+  avisos para una nota que en realidad solo se adelantó 69 ms).
+
+Hoy los avisos de omitida y agregada salen de los *tramos* que predice la red, celda por celda. El F1 de
+avisos ya penaliza esto, así que no cambia ninguna conclusión anterior, pero para el estudiante es ruido.
+
+**Propuesta (siguiente experimento):** avisos **por nota escrita**. Cada nota de la partitura recibe como mucho
+un aviso: "no se tocó" si la red predice omitida en la mayor parte de su duración escrita; si no, "N ms
+tarde/antes" con la medición de la regla. Un tramo "de más" no se avisa si empieza cerca de una nota escrita
+de la misma tecla que sí se tocó, porque es esa nota desplazada. Hay que medir si sube el F1 de avisos
+(sobre todo la precisión) en E11 y E12 antes de adoptarlo.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -567,7 +593,8 @@ semillas.
 
 1. ~~Reformular la salida de desviación~~ **hecho en E11**, y probado en niño (E12) y en PianoVAM (E13).
    El híbrido con la red de ancla tocada (B) también está hecho: es el mejor en PianoVAM, y el A en los
-   ejercicios. Siguiente paso: llevar el híbrido al reporte del estudiante (`reporte.py`).
+   ejercicios. El híbrido ya llega al reporte del estudiante (`reporte.py`). Siguiente paso: avisos por
+   nota escrita, para que una nota no se avise varias veces (ver la sección del reporte).
 2. **Rama de audio propia:** ensanchar el pulso de inicio (±1 paso) o proyectar el audio por separado antes
    de juntarlo, para que la red lo use aunque el video esté sincronizado (E01 contra E10).
 3. **PianoVAM con todas las grabaciones de train** (y ext-train, que trae 8 de principiantes) usando
