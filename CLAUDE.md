@@ -116,6 +116,7 @@ Decisiones de diseño que no son obvias:
 - **E12 (perfil niño) y E13 (PianoVAM):** el híbrido es el mejor en avisos y en ms en los dos (niño: 0.554 / 39 ms; PianoVAM: 0.476 / 66 ms). En PianoVAM, la red con ancla tocada (256 unidades, 80 épocas) supera a la regla en F1 macro (0.638 contra 0.602), pero el ancla en la partitura la empeora (notas cortas y densas). **Híbrido B** (estado de la red con ancla tocada + ms de la regla): el mejor en PianoVAM (F1 0.638, avisos 0.512, 66 ms). En los ejercicios con metrónomo sigue ganando el **híbrido A** (ancla en la partitura), que es el recomendado para el dominio de destino.
 - **Reporte para el estudiante:** `reporte.reporte_hibrido` + `texto_reporte` (resumen y avisos por compás). Demo: `python scripts/demo_reporte.py` → `docs/ejemplo_reporte.md`. Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 → 0.82 en adulto, 0.47 → 0.70 en niño).
 - **Datasets adicionales (1/12):** **Mutopia** (86 MIDI pedagógicos: Burgmüller, Czerny, Schumann Op. 68, Anna Magdalena, Clementi, Kuhlau; dominio público o CC BY-SA), con `scripts/descargar_partituras.py` → `datos/partituras/`, fuente `partituras`. E15: entrenar con partituras reales sube el F1 en obras reales de 0.641 a 0.765. **MAESTRO v3** (solo MIDI, CC BY-NC-SA 4.0) → `datos/maestro/`, fuente `maestro_midi` (combinable: `pianovam_midi+maestro_midi`). E16: rinde igual que PianoVAM para entrenar; sumarlo equivale a tener más PianoVAM. Nunca usar su audio (la CRNN se entrenó con él). `datos/` no se sube al repositorio.
+- **Escala (E17, E18):** con los 112 tramos de partituras, F1 macro 0.819 (24 tramos: 0.764; casi se aplana) y la red mide los ms mejor que la regla (49 contra 62 ms). PianoVAM + MAESTRO con 48 grabaciones: 0.755 en PianoVAM (12: 0.705; sigue subiendo, conviene escalar en Colab con GPU).
 - **Verificado con PianoVAM real (29/11):** estructura de `metadata.json` (D6 en `docs/EXPERIMENTOS.md`) y fuente `pianovam_midi` con MIDI reales. Se corrigió la conversión de las esquinas del teclado (venían como texto).
 - **No verificado:** modo `pianovam` (video y audio reales) de extremo a extremo, `DetectorVideo`, clave `reg_onset_output`.
 
@@ -129,7 +130,7 @@ Decisiones de diseño que no son obvias:
 6. ~~Correr E01-E07~~ **hecho** (E00-E10). Siguientes: las propuestas de mejora al final de `docs/EXPERIMENTOS.md` (salida de desviación, rama de audio, PianoVAM completo).
 7. Decidir si se hace fine-tuning (solo si la etapa 1 deja margen).
 8. Lectura de la partitura de cada ejercicio (MIDI o MusicXML + BPM) y alineación si el estudiante se salta compases.
-9. ~~Grabaciones propias~~: no habrá permisos. En su lugar: partituras reales (Mutopia) y más interpretaciones reales (MAESTRO). Siguiente paso posible: escalar MAESTRO (hay 962 de train) y usar los 112 tramos de partituras.
+9. ~~Grabaciones propias~~: no habrá permisos. En su lugar: partituras reales (Mutopia) y más interpretaciones reales (MAESTRO). Hecho en E17 y E18. Siguientes: (a) en partituras, comparar el híbrido con la red sola (con 112 tramos la red ya mide mejor los ms); (b) escalar MAESTRO a 96 o más grabaciones en Colab con GPU; (c) sumar más colecciones de Mutopia (obras nuevas).
 
 ## 11. Otros entregables ya hechos (en Claude, no en esta carpeta)
 

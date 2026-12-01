@@ -672,6 +672,54 @@ repitieron porque el contenedor se reinició a mitad de la corrida (commit `b243
 5. Limitación: el detector simulado se calibró con notas de PianoVAM; con video y audio reales, el estilo
    de MAESTRO podría pesar más. Y su audio nunca se puede usar, porque la CRNN se entrenó con él.
 
+### E17 — Escalar las partituras reales (24 → 56 → 112 tramos)
+
+Tabla: [`resultados/E17_escala_partituras.md`](resultados/E17_escala_partituras.md). Misma evaluación que
+E15 (16 tramos de 11 obras no vistas, perfil niño, híbrido A). **2 semillas** por costo de cómputo: las
+corridas con 112 tramos duran unos 37 minutos en CPU. Con 2 semillas, la desviación entre semillas es
+orientativa.
+
+| Tramos de entrenamiento | F1 macro | F1 omitida | F1 agregada | F1 avisos por nota (híbrido) | Precisión / recall | MAE de la red en notas desviadas |
+|---|---|---|---|---|---|---|
+| regla (sin entrenar) | 0.598 | 0.437 | 0.477 | 0.445 | | 61.7 ms (la regla) |
+| 24 (como E15) | 0.764 ± 0.001 | 0.690 | 0.694 | 0.621 ± 0.002 | 0.70 / 0.56 | 60.6 ms |
+| 56 | 0.806 ± 0.006 | 0.737 | 0.765 | 0.647 ± 0.004 | 0.74 / 0.58 | 54.0 ms |
+| **112 (todos)** | **0.819 ± 0.004** | **0.772** | 0.763 | **0.655 ± 0.005** | 0.74 / 0.58 | **49.2 ms** |
+
+1. **Rendimientos decrecientes, como se esperaba:** de 24 a 56 tramos se ganan 0.042 de F1 macro, y de 56 a 112
+   solo 0.013. Con 61 obras de entrenamiento la curva casi se aplana. Para seguir subiendo harían falta
+   obras nuevas (más colecciones de Mutopia) más que más tramos de las mismas.
+2. **Con datos suficientes, la red mide los ms mejor que la regla** (49 contra 62 ms con 112 tramos). Es la
+   primera vez en la bitácora que pasa en un dominio con metrónomo. El híbrido A toma los ms de la regla, así
+   que en este punto conviene comparar el híbrido con la red sola (avisos por nota con los ms de la red). Queda
+   como siguiente experimento.
+3. La ganancia en lo que ve el estudiante (F1 de avisos por nota) es menor que en F1 macro (0.621 → 0.655):
+   el recall de avisos sigue cerca de 0.58. Los avisos que se escapan son sobre todo desviaciones chicas, de
+   50 a 100 ms (ver la demo).
+
+### E18 — Escalar PianoVAM + MAESTRO (12 → 24 → 48 grabaciones)
+
+Tabla: [`resultados/E18_escala_maestro.md`](resultados/E18_escala_maestro.md). Misma evaluación que E16
+(PianoVAM valid, híbrido B, avisos por nota); PianoVAM y MAESTRO en partes iguales. **2 semillas**: con 48
+grabaciones, cada corrida dura unos 60 minutos en CPU.
+
+| PianoVAM + MAESTRO | F1 macro | F1 omitida | F1 agregada | F1 avisos por nota (híbrido) | Precisión / recall | MAE de la red en notas desviadas |
+|---|---|---|---|---|---|---|
+| regla (E16) | 0.602 | 0.484 | 0.428 | 0.356 | | 66.2 ms (la regla) |
+| 6 + 6 = 12 (como E16) | 0.705 ± 0.006 | 0.711 | 0.516 | 0.638 ± 0.002 | 0.66 / 0.62 | 95.7 ms |
+| 12 + 12 = 24 | 0.726 ± 0.001 | 0.741 | 0.539 | 0.657 ± 0.012 | 0.68 / 0.64 | 82.6 ms |
+| **24 + 24 = 48** | **0.755 ± 0.006** | **0.794** | **0.559** | **0.689 ± 0.019** | 0.73 / 0.65 | 81.3 ms |
+
+1. **Con interpretaciones reales, la curva todavía no se aplana:** de 12 a 24 se ganan 0.021 de F1 macro, y de
+   24 a 48, 0.029. Frente a la red de E13 (6 grabaciones de PianoVAM: 0.638), sube 0.117. A diferencia de las
+   partituras (E17), aquí hay mucho más para crecer: MAESTRO tiene 962 interpretaciones de train.
+2. **"De más" sigue siendo la clase más difícil** en notas reales (0.516 → 0.559). Mejora con datos, pero
+   lento.
+3. **Se confirma la hipótesis de los ms:** bajan con más datos (96 → 81 ms), pero sin alcanzar a la regla
+   (66 ms). Con notas cortas y densas, el híbrido B sigue siendo la opción correcta.
+4. **Siguiente paso natural:** 96 o más grabaciones en Colab con GPU. En CPU, 48 ya cuesta una hora por
+   corrida.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -685,8 +733,10 @@ repitieron porque el contenedor se reinició a mitad de la corrida (commit `b243
   interpretaciones reales de PianoVAM (MIDI; D6, D7, E09, E13) y de MAESTRO (MIDI; D9, E16). Video y audio
   reales todavía no: faltan V2N y la CRNN.
 - **Qué se aprendió:**
-  -1. (E15, E16) Datos reales en lugar de inventados: entrenar con partituras reales de iniciación sube el F1
-     en obras reales de 0.641 a 0.765, y MAESTRO rinde para entrenar igual que PianoVAM (más datos, más F1).
+  -1. (E15-E18) Datos reales en lugar de inventados: entrenar con partituras reales de iniciación sube el F1
+     en obras reales de 0.641 a 0.765, y con los 112 tramos llega a 0.819 (E17). MAESTRO rinde para entrenar
+     igual que PianoVAM, y PianoVAM + MAESTRO con 48 grabaciones llega a 0.755 en PianoVAM (E18; con 6 de
+     PianoVAM eran 0.638).
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -741,6 +791,8 @@ repitieron porque el contenedor se reinició a mitad de la corrida (commit `b243
 | E14 | Avisos por nota escrita (un aviso como mucho por nota) | **hecho** |
 | E15 | Partituras reales de iniciación (Mutopia): entrenar con generadas, reales o mezcla | **hecho** |
 | E16 | MAESTRO como segundo dataset: ¿más datos o datos distintos? (evaluado en PianoVAM) | **hecho** |
+| E17 | Escalar partituras reales: 24 → 56 → 112 tramos | **hecho** |
+| E18 | Escalar PianoVAM + MAESTRO: 12 → 24 → 48 grabaciones | **hecho** |
 
 ## Limitaciones (para el informe)
 
