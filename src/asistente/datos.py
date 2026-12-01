@@ -41,17 +41,34 @@ def armar_grabaciones(cfg: Config) -> dict:
             desfase = 0.0 if split == "train" else d.desfase_av_ms_eval
             out[split] = _grabaciones_de(fuentes[split], cfg, split, j, n[split], perfil, desfase, metronomo)
         return out
-    if d.fuente_eval and d.fuente_eval != d.fuente:
-        raise ValueError("fuente_eval distinta solo se admite entre sintetica, partituras y mixta")
     if metronomo:
-        raise ValueError("PianoVAM no tiene partitura ni metrónomo: usar simulacion.modo = desde_tocado")
-    from . import pianovam  # importa dependencias pesadas solo si hacen falta
+        raise ValueError("PianoVAM y MAESTRO no tienen partitura ni metrónomo: usar simulacion.modo = desde_tocado")
+    if d.fuente == "pianovam" and not d.fuente_eval:  # video y audio reales (todos los splits juntos)
+        from . import pianovam
 
-    if d.fuente == "pianovam_midi":
-        return pianovam.grabaciones_midi_con_detectores_simulados(cfg, n)
-    if d.fuente == "pianovam":
         return pianovam.grabaciones_reales(cfg, n)
-    raise ValueError(f"fuente desconocida: {d.fuente}")
+    out = {}
+    for split in SPLITS:
+        partes = fuentes[split].split("+")
+        cuantas = [n[split] // len(partes) + (1 if i < n[split] % len(partes) else 0) for i in range(len(partes))]
+        out[split] = []
+        for parte, k in zip(partes, cuantas):
+            pedido = {s: (k if s == split else 0) for s in SPLITS}  # mismo orden de splits: mismas semillas
+            out[split] += _interpretaciones_reales(parte, cfg, pedido)[split]
+    return out
+
+
+def _interpretaciones_reales(fuente: str, cfg: Config, pedido: dict) -> dict:
+    """Interpretaciones humanas reales (MIDI) con detectores simulados, modo desde_tocado."""
+    if fuente == "pianovam_midi":
+        from . import pianovam
+
+        return pianovam.grabaciones_midi_con_detectores_simulados(cfg, pedido)
+    if fuente == "maestro_midi":
+        from .maestro import grabaciones_maestro_midi
+
+        return grabaciones_maestro_midi(cfg, pedido)
+    raise ValueError(f"fuente desconocida: {fuente}")
 
 
 def _grabaciones_de(

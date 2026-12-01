@@ -18,9 +18,12 @@ import yaml
 
 @dataclass
 class Datos:
-    fuente: str = "sintetica"  # sintetica | partituras | mixta (sintetica + partituras) | pianovam_midi | pianovam
+    fuente: str = "sintetica"  # sintetica | partituras | mixta (sintetica + partituras) | pianovam_midi | pianovam |
+    #                            maestro_midi; varias fuentes de interpretaciones reales se combinan con "+"
+    #                            (p. ej. pianovam_midi+maestro_midi: se reparten las grabaciones en partes iguales)
     fuente_eval: str = ""  # fuente de valid y test si es distinta de la de entrenamiento ("" = la misma)
     dir_partituras: str = "datos/partituras"  # MIDI de Mutopia (scripts/descargar_partituras.py)
+    dir_maestro: str = "datos/maestro/maestro-v3.0.0"  # MAESTRO v3, solo MIDI (fuente maestro_midi)
     semilla_datos: int = 0  # fija las grabaciones y los errores de valid/test: todas las variantes se
     #                        evalúan sobre exactamente los mismos datos. `semilla` cambia la inicialización.
     n_train: int = 6

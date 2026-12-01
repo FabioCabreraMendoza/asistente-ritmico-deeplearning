@@ -1,0 +1,29 @@
+experimento: E16_maestro
+pregunta: >
+  ¿Sumar MAESTRO (segundo dataset de interpretaciones humanas reales) mejora el modelo evaluado en
+  PianoVAM? ¿La mejora viene de tener MÁS datos o de tener datos DISTINTOS?
+hipotesis: >
+  E07 mostró que más datos ayudan. Con la misma cantidad (6 grabaciones), entrenar solo con MAESTRO
+  debería rendir algo peor en PianoVAM que entrenar con PianoVAM (otro estilo: repertorio de concurso,
+  más denso). Con 12 grabaciones, PianoVAM+MAESTRO debería superar a PianoVAM con 6, y quedar cerca de
+  PianoVAM con 12 (el control para separar "más datos" de "otro dataset"). Se evalúa siempre en PianoVAM
+  valid con el híbrido B y avisos por nota (E14). Solo MIDI de MAESTRO, nunca su audio.
+base: base.yaml
+comunes:
+  datos.fuente_eval: pianovam_midi
+  simulacion.modo: desde_tocado
+  datos.n_valid: 2
+  datos.n_test: 2
+  datos.max_dur_s: 180
+  evaluacion.min_pasos_aviso: 1
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla, datos.fuente: pianovam_midi, datos.n_train: 6, modelo.ancla_dev: partitura}
+  pianovam_6: {datos.fuente: pianovam_midi, datos.n_train: 6}
+  maestro_6: {datos.fuente: maestro_midi, datos.n_train: 6}
+  pianovam_maestro_12: {datos.fuente: pianovam_midi+maestro_midi, datos.n_train: 12}
+  pianovam_12: {datos.fuente: pianovam_midi, datos.n_train: 12}
