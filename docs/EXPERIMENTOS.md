@@ -119,6 +119,30 @@ scripts/calibrar_detectores.py --pianovam`):
 con notas muy cortas y un rango de casi todo el teclado. Los ejercicios de clase son lentos y con notas
 largas. Un posprocesado que sirve en un dominio (mínimo de 3 pasos) puede ser dañino en el otro (E09).
 
+**D8. Partituras reales de iniciación (Mutopia Project).** Al no haber grabaciones propias (no habrá
+permisos), los datos externos son la base del proyecto. Para la *partitura* se reemplazó el generador de
+melodías al azar por obras pedagógicas reales: 86 MIDI de 7 colecciones (Burgmüller Op. 100, Czerny Op. 821
+y Op. 840, Schumann Op. 68, Cuaderno de Anna Magdalena Bach, Clementi Op. 36 y Kuhlau Op. 20), descargadas
+con `scripts/descargar_partituras.py`. 65 son de dominio público y 21 tienen licencia CC BY-SA; la licencia
+de cada una queda en el manifiesto, y los datos no se suben al repositorio.
+- **Por qué Mutopia:** CIPI (652 obras con nivel de dificultad de Henle) se entrega solo a pedido; PDMX
+  (más de 250 mil MusicXML) no trae nivel de dificultad. Mutopia ofrece MIDI listos y abiertos.
+- **Cómo se usan** (`partituras.py`):
+  - Se lee la cifra de compás real (2/2, 2/4, 3/4, 3/8, 4/4, 6/8). El pulso se cuenta en la unidad del
+    denominador (6/8 → 6 corcheas por compás).
+  - El tempo es de práctica, sorteado del perfil (niño: 50-80 por negra), no el de la obra.
+  - Cada obra se corta en tramos de unos 50 s que empiezan en barra de compás: 149 tramos de 81 obras.
+  - **Separación por obra:** train 112 tramos de 61 obras, valid 16 tramos de 11 obras, test 21 tramos de 9
+    obras.
+  - El estudiante, sus errores y los detectores siguen simulados (D5).
+- **Limitación:** con anacrusa, las barras del tramo quedan corridas.
+
+**D9. MAESTRO v3 (solo MIDI) como segundo dataset de interpretaciones reales.** 1276 interpretaciones de
+pianistas de concurso (CC BY-NC-SA 4.0; archivo de MIDI de 56 MB). Fuente `maestro_midi`, con los splits
+oficiales y los detectores simulados con el perfil `pianovam` (video 0.85-0.94, audio cerca de 0.97 en sus
+notas). **Nunca se usa su audio:** la CRNN se entrenó con MAESTRO. Se combina con PianoVAM con
+`fuente: pianovam_midi+maestro_midi`. Se evalúa en E16.
+
 ## Resultados
 
 Todos los resultados de esta sección son con **datos sintéticos** (detector calibrado), en el conjunto
@@ -591,6 +615,34 @@ calculan los avisos por tramos (como antes) y por nota. 3 semillas.
 5. **Decisión:** el reporte para el estudiante usa los avisos por nota. Las métricas de E00 a E13 se mantienen
    por tramos para poder comparar entre sí; las nuevas columnas son `valid_hibrido_nota_*` y `valid_nota_*`.
 
+### E15 — Partituras reales de iniciación
+
+Tabla: [`resultados/E15_partituras_reales.md`](resultados/E15_partituras_reales.md). Evaluación siempre con
+partituras reales de obras no vistas (16 tramos de 11 obras), perfil niño, híbrido A, 24 tramos de
+entrenamiento, 256 unidades y 80 épocas. 3 semillas. Las filas de la regla citan el commit `7f88694`; se
+corrieron con un commit previo (`bb37f7d`) del mismo código, que se rehízo para sacar un enlace simbólico
+a los datos.
+
+| Entrenamiento | F1 macro | F1 omitida | F1 agregada | F1 avisos por nota (híbrido) | Precisión / recall | MAE desviadas: red → híbrido (ms) |
+|---|---|---|---|---|---|---|
+| regla (sin entrenar) | 0.598 | 0.437 | 0.477 | 0.445 | | 61.7 |
+| ejercicios **generados** (como E00-E14) | 0.641 ± 0.002 | 0.518 ± 0.030 | 0.553 ± 0.026 | 0.556 ± 0.006 | 0.65 / 0.49 | 79.5 → 61.7 |
+| mitad generados, mitad reales | 0.741 ± 0.007 | 0.663 ± 0.009 | 0.657 ± 0.014 | 0.600 ± 0.010 | 0.67 / 0.54 | 69.5 → 61.7 |
+| **partituras reales** | **0.765 ± 0.002** | **0.691 ± 0.010** | **0.695 ± 0.013** | **0.622 ± 0.001** | 0.70 / 0.56 | 61.5 → 61.7 |
+
+1. **Se confirma la hipótesis: el generador de melodías no representa a las partituras reales.** El modelo
+   entrenado con ejercicios generados cae a 0.641 de F1 macro cuando se evalúa con obras reales, apenas por
+   encima de la regla (0.598). Entrenado con partituras reales llega a **0.765** (+0.124, unas 60
+   desviaciones estándar) y mejora todos los avisos.
+2. **Mezclar queda en medio** (0.741): a igual número de tramos, cada tramo generado reemplaza a uno real.
+   Para el dominio de destino conviene entrenar con partituras reales.
+3. Con partituras reales, la red ya mide los ms igual que la regla (61.5 contra 61.7 ms): en este dominio el
+   híbrido no aporta en ms, aunque tampoco quita.
+4. Las mejores épocas siguen cerca de la 80 (72-80): con más épocas, y con los 112 tramos de train en lugar
+   de 24 (E07), probablemente mejore.
+5. **Para la defensa:** es el primer resultado con datos de iniciación reales, no inventados. Cambia la
+   recomendación: entrenar con partituras reales (`datos.fuente: partituras`).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -653,7 +705,8 @@ calculan los avisos por tramos (como antes) y por nota. 3 semillas.
 | E12 | El híbrido en el perfil niño | **hecho** |
 | E13 | El híbrido con notas reales de PianoVAM | **hecho** |
 | E14 | Avisos por nota escrita (un aviso como mucho por nota) | **hecho** |
-| E15 | Partituras reales de iniciación (Mutopia): entrenar con generadas, reales o mezcla | en curso |
+| E15 | Partituras reales de iniciación (Mutopia): entrenar con generadas, reales o mezcla | **hecho** |
+| E16 | MAESTRO como segundo dataset: ¿más datos o datos distintos? (evaluado en PianoVAM) | en curso |
 
 ## Limitaciones (para el informe)
 

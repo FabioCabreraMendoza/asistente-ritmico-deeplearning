@@ -1,10 +1,11 @@
-# Configuración recomendada tras E00-E13 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
+# Configuración recomendada tras E00-E15 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
 # Cada cambio respecto a base.yaml cita el experimento que lo justifica (docs/EXPERIMENTOS.md).
 nombre: recomendado
 semilla: 7
 datos:
-  fuente: sintetica
-  n_train: 24                # E07: más datos es la palanca más grande (con PianoVAM: todas las de train)
+  fuente: partituras         # E15: partituras reales de iniciación (Mutopia); con ejercicios generados el F1
+  #                            en obras reales cae de 0.765 a 0.641. Requiere scripts/descargar_partituras.py
+  n_train: 24                # E07: más datos es la palanca más grande (hay 112 tramos de train disponibles)
   perfil_train: mixto        # E05: mezclar datos parecidos a los niños recupera casi todo el cambio de dominio
   perfil_eval: nino
 simulacion:
@@ -27,4 +28,5 @@ entrenamiento:
   pesos_clase: raiz          # E04: sin pesos la red colapsa; inversa/focal no mejoran
   paciencia: 25              # E10: con 15 una semilla se detuvo en la época 33 (valid ruidoso)
 evaluacion:
-  min_pasos_aviso: 3         # E00 (ejercicios lentos). OJO: con PianoVAM usar 1 (E09)
+  min_pasos_aviso: 3
+  # E14: el reporte para el estudiante usa avisos por nota escrita (reporte_hibrido(..., por_nota=True))         # E00 (ejercicios lentos). OJO: con PianoVAM usar 1 (E09)
