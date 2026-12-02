@@ -101,14 +101,15 @@ Generado por `python scripts/demo_reporte.py` (commit `{commit_actual()[0]}`). T
 entrenamiento), tocada por un **estudiante simulado** (perfil {perfil}) a {g["bpm"]:.0f} pulsos por minuto en
 {g.get("compas_txt", str(g["compas"]) + "/4")}. Modelo: {origen}, con avisos por nota escrita: la red
 decide qué pasó con cada nota, y los ms son el **promedio** de lo que mide la red y lo que mide la regla en
-el inicio escrito (E21).
+el inicio escrito (E21). Una nota tocada muy lejos de su lugar se avisa como desviada, no como "no se tocó",
+si el audio encuentra la tecla cerca (E22).
 
 **Este ejercicio:** {len(dicho)} avisos del asistente y {len(real)} errores reales. Coinciden {aciertos}
 (precisión {g_["precision"]:.2f}, recall {g_["recall"]:.2f}, F1 {g_["f1"]:.2f}; mismo tipo, misma tecla y ±80 ms).
-Con los ms de la regla sola (el híbrido de antes) habrían sido {len(con_regla)} avisos, con F1 {g_regla["f1"]:.2f}
+Con los ms de la regla sola habrían sido {len(con_regla)} avisos, con F1 {g_regla["f1"]:.2f}
 (precisión {g_regla["precision"]:.2f}, recall {g_regla["recall"]:.2f}). Es un solo tramo: las cifras confiables
-son las de E21, promediadas en 16 tramos y 3 semillas (partituras, 112 tramos: 0.656 con el promedio
-contra 0.649 con la regla).
+son las de E21 y E22, promediadas en 16 tramos y 3 semillas (partituras, 112 tramos: 0.680 de F1 de avisos
+con todo, contra 0.649 del híbrido de E11-E14).
 
 ## Lo que el asistente le dice al estudiante
 

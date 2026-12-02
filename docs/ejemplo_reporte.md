@@ -1,24 +1,25 @@
 # Ejemplo de reporte para el estudiante
 
-Generado por `python scripts/demo_reporte.py` (commit `5d7cd15`). Tramo de valid de una
+Generado por `python scripts/demo_reporte.py` (commit `cfb22bf`). Tramo de valid de una
 **partitura real de iniciación** (SchumannR/O68/schumann-op68-10-gai-laboureur, Creative Commons Attribution-ShareAlike 2.5; obra no vista en
 entrenamiento), tocada por un **estudiante simulado** (perfil niño) a 54 pulsos por minuto en
 4/4. Modelo: red ya entrenada de `E19_red_sola_partituras/partituras_112/s1` (commit del modelo `e27c234`; 112 tramos de entrenamiento, 80 épocas como máximo, semilla 1), con avisos por nota escrita: la red
 decide qué pasó con cada nota, y los ms son el **promedio** de lo que mide la red y lo que mide la regla en
-el inicio escrito (E21).
+el inicio escrito (E21). Una nota tocada muy lejos de su lugar se avisa como desviada, no como "no se tocó",
+si el audio encuentra la tecla cerca (E22).
 
-**Este ejercicio:** 74 avisos del asistente y 99 errores reales. Coinciden 57
-(precisión 0.77, recall 0.58, F1 0.66; mismo tipo, misma tecla y ±80 ms).
-Con los ms de la regla sola (el híbrido de antes) habrían sido 65 avisos, con F1 0.66
-(precisión 0.83, recall 0.55). Es un solo tramo: las cifras confiables
-son las de E21, promediadas en 16 tramos y 3 semillas (partituras, 112 tramos: 0.656 con el promedio
-contra 0.649 con la regla).
+**Este ejercicio:** 74 avisos del asistente y 99 errores reales. Coinciden 58
+(precisión 0.78, recall 0.59, F1 0.67; mismo tipo, misma tecla y ±80 ms).
+Con los ms de la regla sola habrían sido 65 avisos, con F1 0.67
+(precisión 0.85, recall 0.56). Es un solo tramo: las cifras confiables
+son las de E21 y E22, promediadas en 16 tramos y 3 semillas (partituras, 112 tramos: 0.680 de F1 de avisos
+con todo, contra 0.649 del híbrido de E11-E14).
 
 ## Lo que el asistente le dice al estudiante
 
 ```
 Ejercicio a 54 BPM en 4/4. Notas escritas: 156.
-  Bien: 99 · No tocadas: 17 · De más: 17 · Fuera de tiempo: 40 (15 tarde, 25 antes)
+  Bien: 99 · No tocadas: 16 · De más: 17 · Fuera de tiempo: 41 (15 tarde, 26 antes)
 Compás 1:
   - tiempo 3 · La3: no se tocó
   - tiempo 3.5 · Do4: 235 ms antes de tiempo (muy desviada)
@@ -50,7 +51,7 @@ Compás 6:
   - tiempo 2 · Re4: 161 ms antes de tiempo
   - tiempo 2 · Re5: 72 ms antes de tiempo
   - tiempo 3 · Re4: 123 ms tarde
-  - tiempo 4 · La4: no se tocó
+  - tiempo 4 · La4: 320 ms antes de tiempo (muy desviada)
   - tiempo 4 · Do5: 113 ms antes de tiempo
 Compás 7:
   - tiempo 2 · Do5: 233 ms antes de tiempo (muy desviada)

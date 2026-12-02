@@ -1057,10 +1057,12 @@ de E21 y E22, en las mismas redes y sin reentrenar, los avisos por nota pasaron 
 partituras y de 0.731 a 0.811 en PianoVAM con 96 grabaciones (frente al híbrido A). Elegido en valid:
 confirmar en test al cierre del hito.
 
-**La demo con la estricta no cambió:** `docs/ejemplo_reporte.md` (generado con la estricta) sigue diciendo
-"no se tocó" para el Sol4 y el La4 del ejemplo, porque la red de 112 tramos no marcó una nota "de más" al
-lado. Solo agrega "(muy desviada)" a las desviaciones de 200 ms o más. Con la amplia deberían reubicarse si
-el audio encontró la tecla (no verificado: hay que volver a correr la celda de la demo).
+**La demo, con la amplia (2/12, Colab).** `docs/ejemplo_reporte.md` (red de 112 tramos, mismo tramo de
+Schumann): el La4 del compás 6, tocado 273 ms antes, pasa de "no se tocó" a "320 ms antes de tiempo (muy
+desviada)": tipo correcto, con 47 ms de más (la regla lo midió en el borde de su búsqueda, 320 ms). El Sol4
+del compás 4 (280 ms antes) sigue como "no se tocó": la amplia solo actúa si el audio encuentra la tecla cerca,
+y aquí probablemente el detector de audio simulado no dio pico (no verificado). En el tramo, F1 0.66 → 0.67.
+Con la estricta la demo no había cambiado: la red no marcó una nota "de más" al lado de esas notas.
 
 ## Síntesis (para el informe y la defensa)
 
