@@ -911,7 +911,55 @@ conservar. `confirmada` sí corta los avisos falsos (la mejor precisión), pero 
 no encuentra la desviación, tampoco avisa. Lo que importa es la red de 112 tramos (49 ms), que se evalúa en
 Colab.
 
-**Resultados:** pendientes (Colab, redes de E19 y E20).
+**Resultados (2/12, Colab con L4, redes de E19 y E20 entrenadas en una T4, 3 semillas).** Tabla completa:
+[`resultados/E21_avisos_red.md`](resultados/E21_avisos_red.md).
+
+*Control:* con la red de partituras, `regla` y `red` repiten **exactamente** los avisos de E19, semilla por
+semilla. En PianoVAM difieren en 0.001 como mucho: la L4 da decimales mínimamente distintos a la T4 y
+cambian unas pocas celdas. (Desde aquí la reevaluación anota también el dispositivo y la GPU.)
+
+F1 de avisos por nota (media ± desviación entre 3 semillas):
+
+| Estrategia | Partituras (112 tramos) | PianoVAM, 96 grabaciones | PianoVAM, 192 grabaciones |
+|---|---|---|---|
+| `regla` (híbrido A) | 0.649 ± 0.005 | 0.731 ± 0.009 | 0.739 ± 0.010 |
+| `red` (red sola) | 0.638 ± 0.005 | 0.735 ± 0.013 | **0.755 ± 0.009** |
+| `confirmada` | 0.634 ± 0.006 | 0.725 ± 0.013 | 0.742 ± 0.009 |
+| **`promedio`** | **0.656 ± 0.002** | **0.741 ± 0.009** | 0.752 ± 0.011 |
+| `umbral_75` | 0.622 ± 0.008 | 0.731 ± 0.012 | 0.752 ± 0.009 |
+| `umbral_100` | 0.581 ± 0.009 | 0.713 ± 0.009 | 0.731 ± 0.010 |
+
+ms en notas desviadas:
+
+| Estrategia | Partituras | PianoVAM 96 | PianoVAM 192 |
+|---|---|---|---|
+| `regla` | 61.7 | 66.2 | 66.2 |
+| `red` | 48.7 | 73.3 | 65.7 |
+| **`promedio`** | **48.8** | **63.3** | **59.4** |
+
+**Conclusiones.**
+1. **Se rechaza la hipótesis: `confirmada` no gana.** Sí corta los avisos falsos (la mejor precisión en los
+   tres casos: 0.78, 0.80, 0.81), pero pierde demasiado recall (0.53 en partituras): para avisar necesita que
+   la regla **también** vea la desviación, así que hereda todo lo que la regla no ve. Pedir que dos jueces
+   coincidan reduce las faltas mal pitadas, pero también las que solo uno vio.
+2. **`promedio` es la estrategia más estable:** es la mejor en partituras y en PianoVAM con 96, y empata
+   con la red sola en PianoVAM con 192 (0.752 contra 0.755, dentro de la variación). Supera a `regla` (el
+   híbrido) en **las 9** combinaciones de dominio y semilla (+0.004 a +0.015), y da los menores ms en los
+   tres casos (48.8, 63.3 y 59.4 ms).
+3. **Por qué funciona (explicación):** la red y la regla se equivocan de formas distintas. La red ve bien
+   cuánto se atrasó una nota lenta, pero a veces inventa 50-60 ms en una nota a tiempo. La regla da casi 0
+   en las notas a tiempo, pero a veces toma el pico de una nota vecina. Al promediar, los errores que no
+   coinciden se compensan: una nota a tiempo con 60 ms de la red y 0 de la regla queda en 30 ms, sin aviso.
+   Es el mismo principio de promediar varios cronómetros (en clase se le suele llamar *ensamble*).
+4. **Subir el umbral de la red no ayuda** en partituras (0.622 y 0.581): las desviaciones de 50 a 100 ms
+   son reales y frecuentes, así que exigir más solo pierde recall.
+5. **La ganancia en partituras es chica** (0.656 contra 0.649: +0.007, a favor en las 3 semillas). Es más
+   clara en ms (49 contra 62). Se eligió entre 6 opciones mirando valid: hay que confirmarla en test al
+   cierre del hito.
+
+**Recomendación.** Para el reporte del estudiante: estado de la red + **ms promediados** de la red y la regla
+(`combinar_ms(..., "promedio")`), en los dos dominios. Hoy `reporte.reporte_hibrido` usa los ms de la regla:
+falta llevarle la opción `promedio` (cambio chico, sin reentrenar).
 
 ## Síntesis (para el informe y la defensa)
 
@@ -937,6 +985,10 @@ Colab.
      PianoVAM, con 96 grabaciones o más, el ancla en la partitura supera a la tocada (al revés que en E13,
      con 6), y con 192 la **red sola** es la mejor: 0.754 de avisos contra 0.738 del híbrido A y 0.700 del B.
      El F1 macro habría elegido el modelo equivocado: para entregar, mirar los avisos.
+  -3. (E21) Dos medidas mejor que una: promediar los ms de la red y de la regla (sin reentrenar) supera al
+     híbrido en los dos dominios y da los menores ms (partituras: 0.656 de avisos y 49 ms; PianoVAM con 96
+     grabaciones: 0.741 y 63 ms). Exigir que las dos coincidan antes de avisar corta avisos falsos, pero
+     pierde demasiados verdaderos.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -969,8 +1021,8 @@ Colab.
    `fuente: pianovam_midi` y `configs/recomendado.yaml`, con `min_pasos_aviso: 1`.
 4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
    aplica.
-5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**. Siguiente: en partituras, bajar los avisos falsos de
-   la red y volver a compararla: listo como E21.
+5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
+   (gana el promedio). Siguiente: llevar `promedio` al reporte del estudiante y confirmarlo en test.
 
 
 ## Estado de los experimentos
@@ -998,7 +1050,7 @@ Colab.
 | E18 | Escalar PianoVAM + MAESTRO: 12 → 24 → 48 → 96 grabaciones | **hecho** (96 y 3 semillas en Colab con GPU) |
 | E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **hecho** (gana el híbrido A, por poco) |
 | E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
-| E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **listo, por correr en Colab** |
+| E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
 
 ## Limitaciones (para el informe)
 

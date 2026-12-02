@@ -267,3 +267,4 @@ def test_reevaluar_repite_lo_anotado_al_entrenar(tmp_path):
     assert float(r["valid_red_f1_avisos"]) == pytest.approx(f["valid_red_nota_f1_avisos"])
     assert float(r["valid_f1_macro"]) == pytest.approx(f["valid_f1_macro"])
     assert r["variante"] == "red" and r["origen"] == "P/red" and 0 <= float(r["valid_confirmada_f1_avisos"]) <= 1
+    assert r["dispositivo"] and "torch" in r

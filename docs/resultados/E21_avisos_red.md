@@ -1,0 +1,9 @@
+# E21_avisos_red
+
+Generado por `python -m asistente.resumen`. Media ± desviación estándar entre semillas, conjunto valid.
+
+| variante | semillas | F1 macro | Avisos regla | Avisos red | Avisos confirmada | Avisos promedio | Avisos umbral_75 | Avisos umbral_100 | Precisión regla | Precisión red | Precisión confirmada | Precisión promedio | Precisión umbral_75 | Precisión umbral_100 | Recall regla | Recall red | Recall confirmada | Recall promedio | Recall umbral_75 | Recall umbral_100 | ms regla | ms red | ms confirmada | ms promedio | ms umbral_75 | ms umbral_100 | parámetros | commit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| partituras_112 | 3 | 0.817 ± 0.001 | 0.649 ± 0.005 | 0.638 ± 0.005 | 0.634 ± 0.006 | 0.656 ± 0.002 | 0.622 ± 0.008 | 0.581 ± 0.009 | 0.73 ± 0.01 | 0.67 ± 0.00 | 0.78 ± 0.01 | 0.71 ± 0.01 | 0.75 ± 0.01 | 0.77 ± 0.01 | 0.59 ± 0.01 | 0.61 ± 0.01 | 0.53 ± 0.01 | 0.61 ± 0.01 | 0.53 ± 0.01 | 0.47 ± 0.01 | 61.7 ± 0.0 | 48.7 ± 1.6 | 75.6 ± 0.6 | 48.8 ± 0.5 | 64.0 ± 0.9 | 72.2 ± 0.8 |  | 792a6c2 |
+| pv_maestro_96_partitura | 3 | 0.769 ± 0.007 | 0.731 ± 0.009 | 0.735 ± 0.013 | 0.725 ± 0.013 | 0.741 ± 0.009 | 0.731 ± 0.012 | 0.713 ± 0.009 | 0.77 ± 0.01 | 0.76 ± 0.01 | 0.80 ± 0.01 | 0.78 ± 0.01 | 0.79 ± 0.01 | 0.80 ± 0.01 | 0.70 ± 0.01 | 0.71 ± 0.01 | 0.66 ± 0.01 | 0.71 ± 0.01 | 0.68 ± 0.02 | 0.65 ± 0.01 | 66.2 ± 0.0 | 73.3 ± 2.3 | 86.8 ± 0.6 | 63.3 ± 1.3 | 79.7 ± 1.9 | 86.9 ± 2.7 |  | 792a6c2 |
+| pv_maestro_192_partitura | 3 | 0.784 ± 0.007 | 0.739 ± 0.010 | 0.755 ± 0.009 | 0.742 ± 0.009 | 0.752 ± 0.011 | 0.752 ± 0.009 | 0.731 ± 0.010 | 0.77 ± 0.01 | 0.78 ± 0.01 | 0.81 ± 0.01 | 0.78 ± 0.01 | 0.80 ± 0.01 | 0.80 ± 0.02 | 0.71 ± 0.01 | 0.73 ± 0.01 | 0.69 ± 0.01 | 0.72 ± 0.01 | 0.71 ± 0.01 | 0.67 ± 0.01 | 66.2 ± 0.0 | 65.7 ± 0.7 | 81.3 ± 0.5 | 59.4 ± 0.8 | 70.5 ± 0.7 | 78.7 ± 0.6 |  | 792a6c2 |

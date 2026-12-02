@@ -24,6 +24,7 @@ from pathlib import Path
 import yaml
 
 from . import config as C
+from .experimento import _entorno
 from .registro import anotar, commit_actual
 
 CLAVES = ("f1_avisos", "prec_avisos", "rec_avisos", "mae_desv_ms", "f1_aviso_tarde", "f1_aviso_temprano")
@@ -44,7 +45,7 @@ def cargar_red(carpeta: str, cambios: dict | None = None):
     modelo = AsistenteRitmo(cfg.modelo)
     modelo.load_state_dict(torch.load(pesos[-1], map_location=device))
     modelo.to(device).eval()
-    return cfg, predictor_red(modelo, cfg, device), Path(pesos[-1]).stem.removeprefix("modelo_")
+    return cfg, predictor_red(modelo, cfg, device), Path(pesos[-1]).stem.removeprefix("modelo_"), device
 
 
 def valid_en_partitura(cfg: C.Config):
@@ -60,13 +61,13 @@ def valid_en_partitura(cfg: C.Config):
 def reevaluar_carpeta(carpeta: str, estrategias: dict, cambios: dict | None = None) -> dict:
     from .entrenamiento import evaluar, predictor_combinado
 
-    cfg, pred, commit_modelo = cargar_red(carpeta, cambios)
+    cfg, pred, commit_modelo, device = cargar_red(carpeta, cambios)
     cfg_p, datos = valid_en_partitura(cfg)
     fila = {"f1_macro": evaluar(pred, datos, cfg_p)["f1_macro"]}
     for nombre, e in estrategias.items():
         r = evaluar(predictor_combinado(pred, cfg, e["modo"], e.get("umbral_ms", 0.0)), datos, cfg_p, por_nota=True)
         fila.update({f"{nombre}_{k}": r[k] for k in CLAVES})
-    return dict(cfg=cfg, commit_modelo=commit_modelo, metricas=fila)
+    return dict(cfg=cfg, commit_modelo=commit_modelo, metricas=fila, dispositivo=device)
 
 
 def main(argv=None):
@@ -97,6 +98,8 @@ def main(argv=None):
                 tipo=cfg.modelo.tipo,
                 origen=m,
                 commit_modelo=r["commit_modelo"],
+                dispositivo=r["dispositivo"],
+                **_entorno(r["dispositivo"]),  # la GPU cambia decimales mínimos de la salida de la red (E21)
                 **{f"valid_{k}": v for k, v in met.items()},
             )
             if a.registro:
