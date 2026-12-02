@@ -82,8 +82,21 @@ COLUMNAS_TEST = (
     ]
     + [(f"test_{e}_mae_desv_ms", f"ms {e}", 1) for e in ("regla", "red", "final")]
 )
+# E26: test con los detectores reales (V2N y la CRNN)
+ETAPAS_REALES = ("regla", "hibrido", "red", "final", "golpe_libre")
+COLUMNAS_REALES = (
+    [("test_f1_macro", "F1 macro de la red", 3), ("test_n_grabaciones", "Grabaciones", 0)]
+    + [(f"test_{e}_f1_avisos", f"Avisos {e}", 3) for e in ETAPAS_REALES]
+    + [(f"test_final_{k}", f"Final: {n}", 2) for k, n in (("prec_avisos", "precisión"), ("rec_avisos", "recall"))]
+    + [
+        (f"test_final_f1_aviso_{t}", f"Final: {n}", 3)
+        for t, n in (("omitida", "no tocada"), ("agregada", "de más"), ("tarde", "tarde"), ("temprano", "antes"))
+    ]
+    + [(f"test_{e}_mae_desv_ms", f"ms {e}", 1) for e in ("regla", "final")]
+)
 TABLAS = {
     "general": COLUMNAS,
+    "reales": COLUMNAS_REALES,
     "test": COLUMNAS_TEST,
     "agregadas": COLUMNAS_AGREGADAS,
     "emparejar": COLUMNAS_EMPAREJAR,

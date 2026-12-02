@@ -304,3 +304,42 @@ def test_reevaluar_en_test_repite_el_test_del_entrenamiento(tmp_path):
     assert float(r["test_f1_macro"]) == pytest.approx(f["test_f1_macro"]) and int(r["test_n_grabaciones"]) == 2
     assert 0 <= float(r["test_final_f1_avisos"]) <= 1 and 0 <= float(r["test_regla_f1_macro"]) <= 1
     assert "valid_f1_macro" not in r
+
+
+# ------------------------------------------------------------------ detectores reales (V2N)
+def test_detector_video_ensambla_el_centro_de_cada_ventana():
+    """key_hold de DetectorVideo, con un modelo falso que devuelve el número de ventana: ventanas de 25
+    cuadros cada 13, y de cada una se conserva el centro (como stitch_center de V2N)."""
+    from asistente.pianovam import DetectorVideo
+
+    class Falso(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.n = 0
+
+        def forward(self, pixel_values):
+            B = pixel_values.shape[0]
+            out = torch.arange(self.n, self.n + B, dtype=torch.float32)[:, None, None].expand(B, 25, 88)
+            self.n += B
+            return {"frame_probs": out}
+
+    det = DetectorVideo.__new__(DetectorVideo)  # sin cargar V2N
+    det.modelo, det.device, det.ventana, det.paso, det.lote = Falso(), "cpu", 25, 13, 2
+    kh = det.key_hold(np.zeros((75, 144, 800), np.uint8))  # ventanas en 0, 13, 26, 39 y 50
+    assert kh.shape == (75, 88)
+    # cortes en los puntos medios entre ventanas vecinas: (13+25)//2=19, (26+38)//2=32, 45, (50+64)//2=57
+    assert kh[:19, 0].tolist() == [0] * 19 and kh[19:32, 0].tolist() == [1] * 13 and kh[57:, 0].tolist() == [4] * 18
+    corto = det.key_hold(np.zeros((10, 144, 800), np.uint8))  # menos de 1 s: se rellena y se recorta
+    assert corto.shape == (10, 88)
+
+
+def test_desfase_av():
+    from asistente.pianovam import desfase_av
+
+    V = np.zeros((100, 88), np.float32)
+    A = np.zeros((100, 88), np.float32)
+    for i in (10, 30, 55, 80):
+        V[i : i + 5, 3] = 1  # el video ve la tecla bajar en i
+        A[i + 2, 3] = 1  # el audio la oye 2 pasos (80 ms) después
+    assert desfase_av(V, A) == 2
+    assert desfase_av(V, np.zeros_like(A)) == 0  # sin audio: sin desfase que medir

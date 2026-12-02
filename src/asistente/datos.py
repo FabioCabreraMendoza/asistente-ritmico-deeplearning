@@ -64,11 +64,16 @@ def armar_grabaciones(cfg: Config) -> dict:
 
 
 def _interpretaciones_reales(fuente: str, cfg: Config, pedido: dict) -> dict:
-    """Interpretaciones humanas reales (MIDI) con detectores simulados, modo desde_tocado."""
+    """Interpretaciones humanas reales (MIDI) con detectores simulados, modo desde_tocado. Con `pianovam`, los
+    detectores son los reales (V2N y la CRNN, `pianovam.grabaciones_reales`)."""
     if fuente == "pianovam_midi":
         from . import pianovam
 
         return pianovam.grabaciones_midi_con_detectores_simulados(cfg, pedido)
+    if fuente == "pianovam":  # video y audio reales por V2N y la CRNN (solo para evaluar, E26)
+        from . import pianovam
+
+        return pianovam.grabaciones_reales(cfg, pedido)
     if fuente == "maestro_midi":
         from .maestro import grabaciones_maestro_midi
 

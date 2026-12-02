@@ -1303,6 +1303,43 @@ F1 de avisos por nota en **test** (media ± desviación entre semillas):
 usó: si en el futuro se cambia algo de esta parte, la nueva comparación debe hacerse en valid, y la cifra de
 test de esta sección queda como la del hito.
 
+### Detectores reales: V2N y la CRNN (verificación, 2/12)
+
+Hasta E25 el video y el audio de la entrada eran **simulados** (calibrados con el F1 publicado, D1 y D7). La
+rúbrica exige los detectores reales. Lo verificado:
+
+- **V2N** (github.com/yonghyunk1m/V2N, código MIT; pesos `v2n_pianovam.safetensors` de su release v0.1, CC BY
+  4.0, 113 MB): los pesos cargan con `strict=True` en el modelo de su `configs/oofv_1s` (28.2 M parámetros, como
+  el paper) y la salida `frame_probs` (el *key hold*) es (25, 88) por segundo. `pianovam.DetectorVideo` reproduce
+  su entrada: recorte por perspectiva a 800 x 144 con 100 px bajo el teclado, gris, 25 fps, JPEG 95, ventanas de 1
+  s cada 13 cuadros, centro de cada ventana. Comprobado contra sus propias funciones: **cuadros idénticos** y
+  **ensamblado idéntico** a su `stitch_center`.
+- **V2N sobre video real de PianoVAM** (CPU, test): F1 de cuadro del *key hold* contra el MIDI real **0.951** en
+  los primeros 40 s de `2024-02-17_21-44-37` (las predicciones publicadas por los autores dan 0.955 en el mismo
+  tramo, y nuestra corrida coincide con ellas en **0.988**), y 0.964 en los primeros 8 s de
+  `2024-02-14_19-55-17`. El paper reporta 0.909 en todo el test; son tramos cortos.
+- **CRNN** (`piano_transcription_inference` 0.0.6): `transcribe(...)["output_dict"]["reg_onset_output"]` existe,
+  de forma (cuadros a 100 por s, 88), según su código fuente. **Sin correr todavía**: sus pesos están en Zenodo y
+  este entorno no lo alcanza; se corre en Colab. Ojo: carga sus pesos con `strict=False` (un nombre que no coincida
+  fallaría en silencio), por eso `scripts/verificar_detectores.py` mide su F1 de inicios contra el MIDI real.
+
+### E26 — Detectores reales en test (por correr en Colab con GPU)
+
+Configuración: [`configs/E26_detectores_reales.yaml`](../configs/E26_detectores_reales.yaml) (`datos.fuente_eval:
+pianovam`: valid y test con las salidas reales de V2N y la CRNN, guardadas en `{raiz}/feats/`). Antes hay que
+correr `scripts/verificar_detectores.py --split test --n 9 --max-dur 180`.
+
+**Pregunta.** Con los detectores reales, ¿cuánto rinden las mismas redes de E20 (entrenadas con detectores
+simulados), sin reentrenar, en las 9 grabaciones de test? ¿Se mantiene el orden regla < híbrido < final?
+
+**Hipótesis (escrita antes de correr).** El video real se parece al simulado (0.95 medido contra 0.909 del
+simulador). El audio real puede diferir más: desfase entre audio y video, pedal, y un detector que el simulador
+solo imitó en su F1. Se espera una caída frente a E25 (0.913 con la red de 96 grabaciones), menor si el desfase es
+chico; si es grande, lo que más cae son los avisos de tiempo. El orden debería mantenerse. Si la caída es grande,
+el siguiente paso es entrenar o afinar la red con salidas reales.
+
+**Resultados:** pendientes.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1413,6 +1450,7 @@ test de esta sección queda como la del hito.
 | E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
 | E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **hecho** (se mantiene el orden; final 0.662 / 0.913) |
+| E26 | **Detectores reales** (V2N y la CRNN) en test, redes de E20 sin reentrenar | **listo; por correr en Colab (GPU)** |
 
 ## Limitaciones (para el informe)
 
