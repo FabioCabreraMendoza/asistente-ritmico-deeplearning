@@ -1,0 +1,28 @@
+experimento: E25_test
+split: test
+pregunta: >
+  Cierre del hito. Las decisiones de E21 a E24 (cómo se deciden los ms y los avisos) se eligieron mirando
+  valid. En test, que no se miró nunca, ¿se mantiene la mejora frente a la regla sola, al híbrido de E11-E14
+  y a la red sola? Mismas redes guardadas de E19 y E20, sin reentrenar ni cambiar nada después de ver test.
+hipotesis: >
+  Se mantiene el orden de valid: regla < híbrido < final, en los dos dominios. Las cifras absolutas pueden
+  bajar un poco respecto de valid (algo de la mejora de E21-E24 puede ser ajuste a valid, porque se eligió
+  entre varias opciones mirándolo). En PianoVAM, test tiene 9 grabaciones (valid tenía 2) e incluye la única
+  de principiante de los splits de evaluación: las cifras son más confiables, y pueden ser algo menores.
+  golpe_libre debería seguir siendo mejor que final en PianoVAM y peor en partituras.
+  Regla: lo que salga aquí se reporta tal cual; no se vuelve a ajustar nada mirando test.
+modelos:
+  - E19_red_sola_partituras/partituras_112  # test: 21 tramos de obras no vistas, perfil niño
+  - carpeta: E20_red_sola_pianovam/pv_maestro_96_partitura
+    cambios: {datos.n_test: 9}  # todas las grabaciones de test de PianoVAM (en E20 eran 2)
+  - carpeta: E20_red_sola_pianovam/pv_maestro_192_partitura
+    cambios: {datos.n_test: 9}
+estrategias:
+  regla: {estado: regla}  # la regla sola, sin red (línea base sin aprendizaje)
+  hibrido: {modo: regla}  # estado de la red + ms de la regla (E11-E14)
+  red: {modo: red}  # la red sola (E19-E20)
+  e21: {modo: promedio}
+  e22: {modo: promedio, reubicar: amplia}
+  e23: {modo: promedio, reubicar: amplia, emparejar: perdedoras}
+  final: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}  # el reporte
+  golpe_libre: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: golpe_libre}

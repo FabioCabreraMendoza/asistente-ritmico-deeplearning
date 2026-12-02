@@ -269,3 +269,38 @@ def test_reevaluar_repite_lo_anotado_al_entrenar(tmp_path):
     assert r["variante"] == "red" and r["origen"] == "P/red" and 0 <= float(r["valid_confirmada_f1_avisos"]) <= 1
     assert r["dispositivo"] and "torch" in r
     assert 0 <= float(r["valid_confirmada_f1_aviso_omitida"]) <= 1 and "valid_red_f1_aviso_agregada" in r
+
+
+def test_reevaluar_en_test_repite_el_test_del_entrenamiento(tmp_path):
+    """E25: el test que reconstruye la reevaluación es el mismo que mide el entrenamiento con usar_test."""
+    import yaml
+
+    from asistente import reevaluar
+    from asistente.experimento import correr_barrido
+    from asistente.registro import leer
+
+    base = {
+        "datos": {"n_train": 2, "n_valid": 1, "n_test": 2, "dur_s": 8},
+        "simulacion": {"modo": "desde_partitura"},
+        "modelo": {"oculto": 8, "ancla_dev": "partitura"},
+        "entrenamiento": {"epocas": 1},
+        "evaluacion": {"usar_test": True},
+    }
+    (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
+    (tmp_path / "b.yaml").write_text(
+        yaml.safe_dump({"experimento": "P", "base": "base.yaml", "semillas": [1], "variantes": {"red": {}}})
+    )
+    f = correr_barrido(str(tmp_path / "b.yaml"), "", str(tmp_path / "res"), guardar_modelo=True)[0]
+    e = {
+        "experimento": "T",
+        "split": "test",
+        "modelos": [{"carpeta": "P/red", "cambios": {"datos.n_valid": 3}}],  # cambiar valid no toca el test
+        "estrategias": {"regla": {"estado": "regla"}, "final": {"modo": "promedio", "agregadas": "emparejado"}},
+    }
+    (tmp_path / "e.yaml").write_text(yaml.safe_dump(e))
+    reg = tmp_path / "r.csv"
+    reevaluar.main([str(tmp_path / "e.yaml"), "--resultados", str(tmp_path / "res"), "--registro", str(reg)])
+    (r,) = leer(str(reg))
+    assert float(r["test_f1_macro"]) == pytest.approx(f["test_f1_macro"]) and int(r["test_n_grabaciones"]) == 2
+    assert 0 <= float(r["test_final_f1_avisos"]) <= 1 and 0 <= float(r["test_regla_f1_macro"]) <= 1
+    assert "valid_f1_macro" not in r

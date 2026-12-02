@@ -1227,6 +1227,41 @@ destino del proyecto son los ejercicios con metrónomo. Para interpretaciones de
 Todo se eligió mirando valid (4 pasos con pocas opciones cada uno): falta confirmarlo en test al cierre del
 hito.
 
+### E25 — Test: cierre del hito
+
+Configuración: [`configs/E25_test.yaml`](../configs/E25_test.yaml) (`split: test`). Tabla: `python -m
+asistente.resumen E25_test --columnas test`.
+
+**Por qué ahora.** E21 a E24 eligieron, mirando valid, cómo se deciden los ms y los avisos (4 pasos con 2 a
+6 opciones cada uno). Al elegir entre varias opciones mirando el mismo conjunto, parte de la mejora puede ser
+suerte de ese conjunto: es como estudiar con las preguntas del examen de práctica. Test no se miró nunca, y
+es el examen de verdad. Según el protocolo (sección 12.3 de `CLAUDE.md`), se mira solo al cierre de un hito y
+**no se vuelve a ajustar nada mirándolo**.
+
+**Qué se mide.** Las mismas redes guardadas de E19 (partituras, 112 tramos) y E20 (PianoVAM + MAESTRO, 96 y
+192 grabaciones, ancla en la partitura), 3 semillas, sin reentrenar, con cada etapa del recorrido:
+
+| Etapa | Qué es |
+|---|---|
+| `regla` | la regla sola, sin red (línea base sin aprendizaje) |
+| `hibrido` | estado de la red + ms de la regla (E11-E14) |
+| `red` | la red sola (E19-E20) |
+| `e21`, `e22`, `e23` | promedio de ms; + notas muy desviadas; + notas repetidas |
+| `final` | + avisos "de más" con el golpe emparejado (E24): lo que usa el reporte |
+| `golpe_libre` | la variante de E24 para PianoVAM |
+
+**El conjunto test.** Partituras: 21 tramos de obras no vistas (las obras se separan por obra, no por tramo),
+estudiante simulado del perfil niño. PianoVAM: las **9** grabaciones de test (6 de nivel avanzado, 2
+intermedio y 1 principiante; en valid se usaban 2), 180 s cada una. Mismos errores sorteados que el test del
+entrenamiento (misma semilla), comprobado con una prueba automática
+(`test_reevaluar_en_test_repite_el_test_del_entrenamiento`).
+
+**Hipótesis (escrita antes de correr).** Se mantiene el orden de valid, regla < híbrido < final, en los dos
+dominios. Las cifras pueden bajar un poco respecto de valid, por la parte de la mejora que sea ajuste a
+valid. `golpe_libre` sigue siendo mejor que `final` en PianoVAM y peor en partituras.
+
+**Resultados:** pendientes (Colab, sin GPU).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1333,6 +1368,7 @@ hito.
 | E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
 | E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
+| E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **listo; por correr en Colab** |
 
 ## Limitaciones (para el informe)
 

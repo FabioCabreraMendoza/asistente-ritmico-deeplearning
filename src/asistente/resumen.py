@@ -69,8 +69,22 @@ COLUMNAS_EMPAREJAR = columnas_estrategias(
 # E24: avisos "de más" con respaldo del audio (metricas.filtrar_agregadas)
 AGREGADAS = ("e23", "exigir_golpe", "golpe_libre", "emparejado")
 COLUMNAS_AGREGADAS = columnas_estrategias(AGREGADAS, extra=[("f1_aviso_agregada", "De más")])
+# E25: test al cierre del hito (las mismas redes, cada etapa de E11 a E24)
+ETAPAS_TEST = ("regla", "hibrido", "red", "e21", "e22", "e23", "final", "golpe_libre")
+COLUMNAS_TEST = (
+    [("test_f1_macro", "F1 macro de la red", 3), ("test_n_grabaciones", "Grabaciones", 0)]
+    + [(f"test_{e}_f1_avisos", f"Avisos {e}", 3) for e in ETAPAS_TEST]
+    + [(f"test_{e}_prec_avisos", f"Precisión {e}", 2) for e in ("hibrido", "final")]
+    + [(f"test_{e}_rec_avisos", f"Recall {e}", 2) for e in ("hibrido", "final")]
+    + [
+        (f"test_final_f1_aviso_{t}", f"Final: {n}", 3)
+        for t, n in (("omitida", "no tocada"), ("agregada", "de más"), ("tarde", "tarde"), ("temprano", "antes"))
+    ]
+    + [(f"test_{e}_mae_desv_ms", f"ms {e}", 1) for e in ("regla", "red", "final")]
+)
 TABLAS = {
     "general": COLUMNAS,
+    "test": COLUMNAS_TEST,
     "agregadas": COLUMNAS_AGREGADAS,
     "emparejar": COLUMNAS_EMPAREJAR,
     "red_vs_hibrido": COLUMNAS_RED_HIBRIDO,
