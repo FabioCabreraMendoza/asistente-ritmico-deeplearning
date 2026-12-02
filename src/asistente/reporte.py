@@ -138,7 +138,7 @@ def reporte_hibrido(
     por_nota: bool = True,
     dev_red=None,
     ms: str = "promedio",
-    reubicar: str = "estricta",
+    reubicar: str = "amplia",
 ) -> list:
     """Reporte recomendado. estado: (T,88) predicho por la red. X: (T,264) entradas.
 
@@ -148,8 +148,9 @@ def reporte_hibrido(
     mejor en E21 (partituras: 0.656 de avisos contra 0.649 con los ms de la regla, y 49 ms contra 62).
     Con ms="regla" no hace falta dev_red (el híbrido de E11-E14).
     reubicar: "estricta" o "amplia" para avisar una nota muy desviada como "tarde"/"temprano" en vez de "no se
-    tocó" (`metricas.reubicar_omitidas`, E22). Por defecto "estricta" (en el diagnóstico solo cambió notas
-    realmente desviadas); "no" deja el reporte como antes.
+    tocó" (`metricas.reubicar_omitidas`). Por defecto "amplia", la mejor en E22 en los dos dominios y en las 3
+    semillas (partituras 0.656 -> 0.680; PianoVAM 0.741 -> 0.811 con 96 grabaciones); "no" deja el reporte
+    como antes.
     Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
     _, dev_regla = predecir_regla(X, paso_s, ancla="partitura")
     if ms != "regla" and dev_red is None:

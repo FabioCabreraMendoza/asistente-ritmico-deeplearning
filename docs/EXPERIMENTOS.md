@@ -1028,7 +1028,39 @@ cambió ninguna nota mal).
 notas densas y picos de notas vecinas de la misma tecla, la amplia puede convertir omitidas reales y quedar
 por debajo de la estricta.
 
-**Resultados:** pendientes (Colab, sin GPU).
+**Resultados (2/12, Colab en CPU, redes de E19 y E20, 3 semillas).** Tabla completa:
+[`resultados/E22_muy_desviadas.md`](resultados/E22_muy_desviadas.md).
+
+| F1 de avisos por nota | Partituras (112 tramos) | PianoVAM, 96 grabaciones | PianoVAM, 192 grabaciones |
+|---|---|---|---|
+| promedio (E21) | 0.656 ± 0.002 | 0.741 ± 0.010 | 0.752 ± 0.011 |
+| + estricta | 0.664 ± 0.004 | 0.793 ± 0.010 | 0.806 ± 0.009 |
+| **+ amplia** | **0.680 ± 0.006** | **0.811 ± 0.008** | **0.816 ± 0.006** |
+| precisión / recall con la amplia | 0.74 / 0.63 (antes 0.71 / 0.61) | 0.87 / 0.76 (antes 0.78 / 0.71) | 0.87 / 0.77 (antes 0.78 / 0.72) |
+
+1. **La amplia gana en las 9 combinaciones de dominio y semilla**, y la estricta en las 9 también (frente
+   al promedio de E21). Mejoras de la amplia: +0.020 a +0.027 en partituras, +0.060 a +0.074 en PianoVAM.
+   Suben la precisión y el recall a la vez, y bajan un poco los ms (PianoVAM 96: 63.3 → 60.9 ms).
+2. **Se rechaza la hipótesis sobre PianoVAM:** se esperaba que la amplia se equivocara más ahí (picos de
+   notas vecinas), y es justo donde más gana. Explicación probable (no verificada): las notas de PianoVAM
+   son cortas (2 a 4 pasos, 80-160 ms), así que una desviación de 100 ms ya saca la nota de su tramo escrito
+   y la red la marca "no se tocó". En los ejercicios lentos solo pasa con desviaciones de 250 ms o más.
+3. **El diagnóstico se confirma fuera de donde se diseñó:** la condición se pensó con una red de 24 tramos y
+   ese mismo valid, y funciona igual o mejor con las redes de 112 tramos y en otro dominio.
+4. **Quedan sin medir** los F1 de "no se tocó" y "de más" por separado: la reevaluación no los anotaba
+   (corregido; aparecerán en la próxima corrida). En el diagnóstico con la red de 24 tramos, los dos subían.
+5. **E21 se volvió a correr dos veces** (en una L4 y en CPU): la de CPU repite exactamente los números de la
+   T4, y la L4 se aparta en 0.001 como mucho. Solo cambian decimales mínimos de la salida de la red.
+
+**Decisión:** el reporte usa la **amplia** por defecto (`reporte_hibrido(..., reubicar="amplia")`). Con todo lo
+de E21 y E22, en las mismas redes y sin reentrenar, los avisos por nota pasaron de 0.649 a 0.680 en
+partituras y de 0.731 a 0.811 en PianoVAM con 96 grabaciones (frente al híbrido A). Elegido en valid:
+confirmar en test al cierre del hito.
+
+**La demo con la estricta no cambió:** `docs/ejemplo_reporte.md` (generado con la estricta) sigue diciendo
+"no se tocó" para el Sol4 y el La4 del ejemplo, porque la red de 112 tramos no marcó una nota "de más" al
+lado. Solo agrega "(muy desviada)" a las desviaciones de 200 ms o más. Con la amplia deberían reubicarse si
+el audio encontró la tecla (no verificado: hay que volver a correr la celda de la demo).
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1058,6 +1090,9 @@ por debajo de la estricta.
      híbrido en los dos dominios y da los menores ms (partituras: 0.656 de avisos y 49 ms; PianoVAM con 96
      grabaciones: 0.741 y 63 ms). Exigir que las dos coincidan antes de avisar corta avisos falsos, pero
      pierde demasiados verdaderos.
+  -4. (E22) Mirar los errores uno por uno paga: una nota tocada muy lejos de su lugar no es "no tocada". Si
+     el audio encuentra esa tecla cerca, avisarla como "tarde"/"temprano" sube los avisos a 0.680 en
+     partituras y a 0.811 en PianoVAM (96 grabaciones), sin reentrenar y en todas las semillas.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -1093,7 +1128,7 @@ por debajo de la estricta.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
    Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
-   tocó"~~ (listo como E22) y emparejar mejor las notas repetidas.
+   tocó"~~ (**hecho en E22**, gana la variante amplia) y emparejar mejor las notas repetidas.
 
 
 ## Estado de los experimentos
@@ -1122,7 +1157,7 @@ por debajo de la estricta.
 | E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **hecho** (gana el híbrido A, por poco) |
 | E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
 | E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
-| E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **diagnóstico hecho; por correr en Colab** |
+| E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
 
 ## Limitaciones (para el informe)
 

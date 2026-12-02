@@ -260,7 +260,7 @@ def reubicar_omitidas(estado, dev, dev_regla, partitura, modo: str = "estricta",
     el aviso será "tarde" o "temprano" con esos ms, y la nota "de más" cercana deja de avisarse (es la misma
     nota, tocada lejos). En valid de partituras, con una red de 24 tramos, la condición estricta solo se
     cumplió en notas realmente desviadas (15 de 15); la amplia rescata más (28) pero también convierte 6
-    omitidas reales.
+    omitidas reales. Aun así, en E22 la amplia fue la mejor en todos los casos (y es la del reporte).
     Devuelve copias de (estado, dev). Unidades de dev y dev_regla: las mismas (p. ej. 100 ms).
     """
     if modo == "no":

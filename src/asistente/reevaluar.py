@@ -28,7 +28,16 @@ from . import config as C
 from .experimento import _entorno
 from .registro import anotar, commit_actual
 
-CLAVES = ("f1_avisos", "prec_avisos", "rec_avisos", "mae_desv_ms", "f1_aviso_tarde", "f1_aviso_temprano")
+CLAVES = (
+    "f1_avisos",
+    "prec_avisos",
+    "rec_avisos",
+    "mae_desv_ms",
+    "f1_aviso_tarde",
+    "f1_aviso_temprano",
+    "f1_aviso_omitida",  # desde E22 (antes no se anotaban)
+    "f1_aviso_agregada",
+)
 
 
 def cargar_red(carpeta: str, cambios: dict | None = None):
