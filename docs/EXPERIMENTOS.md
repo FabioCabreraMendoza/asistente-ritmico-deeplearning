@@ -963,9 +963,24 @@ promedio por defecto (recibe los ms de la red en `dev_red`; `ms="regla"` deja el
 prueba comprueba que da los mismos avisos que la evaluación de E21.
 
 **Matiz: el promedio ayuda cuando la red ya mide bien.** Con una red chica (24 tramos), la regla sigue
-ganando por poco: 0.626 contra 0.620 en el control de CPU, y en el tramo de la demo (`docs/ejemplo_reporte.md`,
-24 tramos y 40 épocas) F1 0.61 con la regla contra 0.60 con el promedio. Promediar con un cronómetro malo no
-mejora. Por eso el modelo que se entregue debe ser el de 112 tramos (o el de 96 o más grabaciones en PianoVAM).
+ganando por poco: 0.626 contra 0.620 en el control de CPU, y en el tramo de la primera demo (24 tramos y 40
+épocas) F1 0.61 con la regla contra 0.60 con el promedio. Promediar con un cronómetro malo no mejora. Por eso
+el modelo que se entregue debe ser el de 112 tramos (o el de 96 o más grabaciones en PianoVAM).
+
+**Demo con la red que se entregaría (2/12, Colab, sin reentrenar).** `docs/ejemplo_reporte.md` ahora usa la
+red de 112 tramos de E19 (semilla 1) con los ms promediados, en el mismo tramo de Schumann (Op. 68 n.º 10,
+valid, perfil niño). Frente a la red de 24 tramos: precisión 0.66 → **0.77**, F1 0.60 → **0.66** (74 avisos;
+57 coinciden con los 99 errores reales). En este tramo el promedio y la regla empatan (F1 0.66); la regla da
+menos avisos (65) y más precisión (0.83). Es un solo tramo: la comparación confiable es la de E21. Al leer
+el reporte aparecen tres patrones (contados a mano sobre las dos listas):
+1. **Lo que se escapa son sobre todo desviaciones chicas:** de 27 desviaciones reales sin aviso, 15 son de
+   100 ms o menos (la mitad, de 50 a 65 ms), y 13 notas no tocadas pasan sin aviso. Coincide con E17.
+2. **Las notas muy desviadas se leen como "no se tocó":** Sol4 tocado 280 ms antes (compás 4) y La4 273 ms
+   antes (compás 6) salen como no tocadas. Con 270 ms o más, la nota cae casi fuera de su tramo escrito y
+   cerca del radio de búsqueda (320 ms). Para el estudiante el aviso sigue siendo útil (algo pasó con esa
+   nota), pero el tipo es incorrecto.
+3. **Notas repetidas de la misma tecla se confunden:** Mi4 escrito en el tiempo 4.5 y tocado 98 ms antes se
+   atribuye al Mi4 del tiempo 4 ("120 ms tarde"). Es el problema de asignación que ya se vio en PianoVAM.
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1028,8 +1043,9 @@ mejora. Por eso el modelo que se entregue debe ser el de 112 tramos (o el de 96 
 4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
    aplica.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
-   (gana el promedio), y ya está en el reporte del estudiante. Siguiente: confirmarlo en test y rehacer la
-   demo con la red de 112 tramos (hoy usa una de 24, con la que el promedio no ayuda).
+   (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
+   Siguiente: confirmarlo en test. Ideas que salen de la demo: avisar "muy desviada" en vez de "no se tocó"
+   cuando hay una nota de la misma tecla tocada cerca, y emparejar mejor las notas repetidas.
 
 
 ## Estado de los experimentos

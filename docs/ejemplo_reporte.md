@@ -1,16 +1,16 @@
 # Ejemplo de reporte para el estudiante
 
-Generado por `python scripts/demo_reporte.py` (commit `c82a16a`). Tramo de valid de una
+Generado por `python scripts/demo_reporte.py` (commit `13690d1`). Tramo de valid de una
 **partitura real de iniciación** (SchumannR/O68/schumann-op68-10-gai-laboureur, Creative Commons Attribution-ShareAlike 2.5; obra no vista en
 entrenamiento), tocada por un **estudiante simulado** (perfil niño) a 54 pulsos por minuto en
-4/4. Modelo: `configs/recomendado.yaml` (24 tramos de
-entrenamiento y 40 épocas) con avisos por nota escrita: la red decide qué pasó con cada nota, y los
-ms son el **promedio** de lo que mide la red y lo que mide la regla en el inicio escrito (E21).
+4/4. Modelo: red ya entrenada de `E19_red_sola_partituras/partituras_112/s1` (commit del modelo `e27c234`; 112 tramos de entrenamiento, 80 épocas como máximo, semilla 1), con avisos por nota escrita: la red
+decide qué pasó con cada nota, y los ms son el **promedio** de lo que mide la red y lo que mide la regla en
+el inicio escrito (E21).
 
-**Este ejercicio:** 82 avisos del asistente y 99 errores reales. Coinciden 54
-(precisión 0.66, recall 0.55, F1 0.60; mismo tipo, misma tecla y ±80 ms).
-Con los ms de la regla sola (el híbrido de antes) habrían sido 72 avisos, con F1 0.61
-(precisión 0.72, recall 0.53). Es un solo tramo: las cifras confiables
+**Este ejercicio:** 74 avisos del asistente y 99 errores reales. Coinciden 57
+(precisión 0.77, recall 0.58, F1 0.66; mismo tipo, misma tecla y ±80 ms).
+Con los ms de la regla sola (el híbrido de antes) habrían sido 65 avisos, con F1 0.66
+(precisión 0.83, recall 0.55). Es un solo tramo: las cifras confiables
 son las de E21, promediadas en 16 tramos y 3 semillas (partituras, 112 tramos: 0.656 con el promedio
 contra 0.649 con la regla).
 
@@ -18,101 +18,93 @@ contra 0.649 con la regla).
 
 ```
 Ejercicio a 54 BPM en 4/4. Notas escritas: 156.
-  Bien: 98 · No tocadas: 18 · De más: 24 · Fuera de tiempo: 40 (16 tarde, 24 antes)
+  Bien: 99 · No tocadas: 17 · De más: 17 · Fuera de tiempo: 40 (15 tarde, 25 antes)
 Compás 1:
   - tiempo 3 · La3: no se tocó
-  - tiempo 3.5 · Do4: 189 ms antes de tiempo
+  - tiempo 3.5 · Do4: 235 ms antes de tiempo
 Compás 2:
   - tiempo 4 · La4: no se tocó
   - tiempo 4 · Do5: no se tocó
   - tiempo 4.5 · Sol4: se tocó pero no está en la partitura
 Compás 3:
-  - tiempo 1 · Do5: se tocó pero no está en la partitura
-  - tiempo 1.5 · La#3: 141 ms tarde
-  - tiempo 2 · Mi4: no se tocó
-  - tiempo 2.5 · Do#4: se tocó pero no está en la partitura
-  - tiempo 3.5 · La3: 70 ms tarde
-  - tiempo 4 · Do4: 142 ms tarde
-  - tiempo 4.5 · Do3: 89 ms tarde
-  - tiempo 4.75 · Fa#4: se tocó pero no está en la partitura
+  - tiempo 1.5 · La#3: 244 ms tarde
+  - tiempo 4 · Do4: 115 ms tarde
+  - tiempo 4.5 · Do3: 105 ms tarde
 Compás 4:
   - tiempo 2 · La4: se tocó pero no está en la partitura
   - tiempo 2 · La#3: se tocó pero no está en la partitura
-  - tiempo 2 · Do4: 162 ms antes de tiempo
-  - tiempo 2 · Sol4: 80 ms tarde
-  - tiempo 3 · Sol4: 92 ms antes de tiempo
-  - tiempo 3.5 · Do3: 60 ms antes de tiempo
-  - tiempo 4 · Mi4: 78 ms tarde
+  - tiempo 2 · Do4: 189 ms antes de tiempo
+  - tiempo 3 · Sol4: no se tocó
+  - tiempo 3.5 · Do3: 103 ms antes de tiempo
+  - tiempo 4 · Mi4: 120 ms tarde
   - tiempo 4 · Do5: no se tocó
   - tiempo 4.5 · La#4: se tocó pero no está en la partitura
 Compás 5:
   - tiempo 1.5 · Fa3: no se tocó
   - tiempo 2 · Do5: se tocó pero no está en la partitura
   - tiempo 2 · Sol3: se tocó pero no está en la partitura
-  - tiempo 2 · La4: 55 ms tarde
-  - tiempo 3.5 · Do4: 62 ms antes de tiempo
-  - tiempo 4 · Fa4: 76 ms tarde
+  - tiempo 3.5 · Do4: 51 ms antes de tiempo
+  - tiempo 4 · Fa4: 67 ms tarde
 Compás 6:
-  - tiempo 1.5 · La#3: 141 ms antes de tiempo
-  - tiempo 2 · Re4: 134 ms antes de tiempo
-  - tiempo 2 · Re#4: se tocó pero no está en la partitura
-  - tiempo 2 · Re5: 65 ms antes de tiempo
-  - tiempo 3 · Re4: 125 ms tarde
+  - tiempo 1.5 · La#3: 224 ms antes de tiempo
+  - tiempo 2 · Re4: 161 ms antes de tiempo
+  - tiempo 2 · Re5: 72 ms antes de tiempo
+  - tiempo 3 · Re4: 123 ms tarde
   - tiempo 4 · La4: no se tocó
-  - tiempo 4 · Do5: 98 ms antes de tiempo
+  - tiempo 4 · Do5: 113 ms antes de tiempo
 Compás 7:
-  - tiempo 2 · Mi4: 54 ms antes de tiempo
-  - tiempo 2 · Do5: 216 ms antes de tiempo
+  - tiempo 2 · Do5: 233 ms antes de tiempo
   - tiempo 2.5 · Do3: no se tocó
   - tiempo 3 · Do#4: se tocó pero no está en la partitura
-  - tiempo 3.25 · Si3: se tocó pero no está en la partitura
-  - tiempo 3.5 · La3: 86 ms antes de tiempo
+  - tiempo 3.5 · La3: 68 ms antes de tiempo
   - tiempo 4 · Sol#3: se tocó pero no está en la partitura
-  - tiempo 4 · Fa3: 55 ms antes de tiempo
-  - tiempo 4 · Fa4: 150 ms tarde
-  - tiempo 4 · La4: no se tocó
+  - tiempo 4 · Fa3: 57 ms antes de tiempo
+  - tiempo 4 · Fa4: 128 ms tarde
+  - tiempo 4 · La4: 97 ms antes de tiempo
   - tiempo 4 · Re4: se tocó pero no está en la partitura
-  - tiempo 4.5 · Do3: 133 ms antes de tiempo
+  - tiempo 4.5 · Do3: 158 ms antes de tiempo
 Compás 8:
-  - tiempo 1 · La3: 67 ms antes de tiempo
+  - tiempo 1 · La3: 64 ms antes de tiempo
   - tiempo 2 · Sol4: no se tocó
-  - tiempo 2.5 · Re3: 51 ms antes de tiempo
-  - tiempo 3.5 · Do3: 101 ms tarde
-  - tiempo 4 · Mi4: 98 ms tarde
-  - tiempo 4 · Sol4: 71 ms antes de tiempo
-  - tiempo 4 · Do5: 87 ms tarde
+  - tiempo 2.5 · Re3: 73 ms antes de tiempo
+  - tiempo 3.5 · Do3: 52 ms tarde
+  - tiempo 4 · Mi4: 55 ms tarde
+  - tiempo 4 · Sol4: 70 ms antes de tiempo
+  - tiempo 4 · Do5: 88 ms tarde
 Compás 9:
   - tiempo 1 · Re#3: se tocó pero no está en la partitura
   - tiempo 1 · Do3: no se tocó
-  - tiempo 1.5 · Sol3: 74 ms antes de tiempo
+  - tiempo 1.5 · Sol3: 73 ms antes de tiempo
   - tiempo 1.5 · La#4: no se tocó
-  - tiempo 3.5 · Mi3: 90 ms tarde
-  - tiempo 4 · Do4: 169 ms antes de tiempo
+  - tiempo 3.5 · Mi3: 110 ms tarde
+  - tiempo 4 · Do4: 207 ms antes de tiempo
 Compás 10:
+  - tiempo 1 · Do3: no se tocó
   - tiempo 1.5 · Do5: se tocó pero no está en la partitura
-  - tiempo 2.5 · Mi3: 80 ms tarde
-  - tiempo 2.5 · Sol4: no se tocó
+  - tiempo 2.5 · Mi3: 108 ms tarde
   - tiempo 3 · Do#4: se tocó pero no está en la partitura
 Compás 11:
-  - tiempo 1 · Do3: 74 ms tarde
+  - tiempo 1 · Do3: 87 ms tarde
+  - tiempo 2 · La3: 53 ms antes de tiempo
   - tiempo 3 · La4: no se tocó
   - tiempo 3.5 · Do4: 104 ms antes de tiempo
   - tiempo 3.5 · Do5: no se tocó
   - tiempo 4 · La4: no se tocó
 Compás 12:
-  - tiempo 2.25 · Do#5: se tocó pero no está en la partitura
+  - tiempo 1.5 · La#3: 62 ms tarde
+  - tiempo 2 · Do#5: se tocó pero no está en la partitura
   - tiempo 2.5 · Fa#5: se tocó pero no está en la partitura
-  - tiempo 3 · Re4: 60 ms antes de tiempo
+  - tiempo 3 · Re4: 52 ms antes de tiempo
+  - tiempo 3 · Re5: 65 ms antes de tiempo
   - tiempo 4 · Fa4: no se tocó
 Compás 13:
-  - tiempo 2 · Mi4: 53 ms antes de tiempo
-  - tiempo 2 · Do5: 53 ms antes de tiempo
   - tiempo 2 · Re#5: se tocó pero no está en la partitura
-  - tiempo 2.75 · Re#4: se tocó pero no está en la partitura
-  - tiempo 4 · Do4: 129 ms antes de tiempo
-  - tiempo 4 · La4: no se tocó
+  - tiempo 2 · La#4: 66 ms tarde
+  - tiempo 2.5 · Do3: 109 ms antes de tiempo
+  - tiempo 4 · Do4: 150 ms antes de tiempo
   - tiempo 4 · Re4: se tocó pero no está en la partitura
-  - tiempo 4.25 · Re#4: se tocó pero no está en la partitura
+  - tiempo 4 · Fa4: 57 ms antes de tiempo
+  - tiempo 4 · La4: no se tocó
   - tiempo 4.5 · Do5: se tocó pero no está en la partitura
 ```
 
