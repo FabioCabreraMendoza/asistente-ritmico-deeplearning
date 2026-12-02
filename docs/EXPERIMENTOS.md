@@ -1064,6 +1064,56 @@ del compás 4 (280 ms antes) sigue como "no se tocó": la amplia solo actúa si 
 y aquí probablemente el detector de audio simulado no dio pico (no verificado). En el tramo, F1 0.66 → 0.67.
 Con la estricta la demo no había cambiado: la red no marcó una nota "de más" al lado de esas notas.
 
+### E23 — Notas repetidas de la misma tecla (sin reentrenar)
+
+Configuración: [`configs/E23_notas_repetidas.yaml`](../configs/E23_notas_repetidas.yaml). Código:
+`metricas.regla_emparejada` y `metricas.aplicar_emparejamiento`, usados por la reevaluación
+(`emparejar:` en cada estrategia) y por el reporte (`reporte_hibrido(..., emparejar=)`). Tabla:
+`python -m asistente.resumen E23_notas_repetidas --columnas emparejar`.
+
+**El problema.** La regla mide cada nota escrita por separado, con el golpe de audio más cercano de su tecla
+(a 320 ms o menos). Si hay dos notas escritas de la misma tecla cerca y solo una se tocó, o el detector
+perdió un golpe, **las dos usan el mismo golpe**, y una recibe ms prestados. Es como si dos alumnos firmaran
+la asistencia con la misma firma.
+
+**La solución.** Emparejar uno a uno: cada golpe explica una sola nota escrita de su tecla, eligiendo las
+parejas que dan la menor distancia total. Como en el tiempo las parejas no se cruzan, se resuelve con una
+tabla, igual que al alinear dos listas ordenadas (programación dinámica; `metricas._emparejar_1d`). Solo
+cambia algo en las notas en **conflicto**, las que comparten su golpe más cercano con otra nota escrita.
+
+**Diagnóstico (2/12, CPU; red de 24 tramos, valid de partituras).** 57 notas escritas en conflicto. De las
+26 que se quedan sin golpe al emparejar:
+
+| Qué pasó de verdad | Notas |
+|---|---|
+| se tocó a tiempo (el detector no vio su golpe) | 10 |
+| no se tocó | 9 |
+| estaba desviada | 7 |
+
+Quitarles los ms prestados ayuda a 19 de 26: a las tocadas a tiempo y a las no tocadas, que hoy pueden
+recibir un aviso de tiempo falso. Marcarlas "no se tocó" se equivocaría en 17, así que se descartó. En las 30
+ganadoras con etiqueta de ms, el error casi no cambia (37.6 contra 38.7 ms).
+
+**Variantes.** `perdedoras`: las notas sin golpe pierden sus ms (sin aviso de tiempo). `conflictos`: además,
+toda nota en conflicto usa solo los ms emparejados, sin la red. Las dos se aplican antes de reubicar las
+notas muy desviadas (E22), así una nota sin golpe tampoco se reubica con el golpe de su vecina.
+
+**Controles en CPU (1 semilla, sobre lo mejor de E22: promedio + reubicar amplia).**
+
+| Red (de prueba, no las de Colab) | Notas en conflicto | E22 | + perdedoras | + conflictos |
+|---|---|---|---|---|
+| partituras, 24 tramos | 57 | 0.643 | 0.645 | 0.646 |
+| PianoVAM + MAESTRO, 12 grabaciones, ancla en la partitura | 126 de 3130 | 0.746 | **0.775** | 0.775 |
+
+En PianoVAM sube la precisión (0.79 → 0.84) y el F1 de "tarde" (0.767 → 0.826). En partituras el efecto es
+chico, porque en los ejercicios lentos hay pocas notas repetidas pegadas. Las dos variantes empatan: el
+reporte usa `perdedoras` por defecto (la más simple).
+
+**Hipótesis para E23 (3 semillas, redes de Colab).** Mejora chica en partituras (+0.002 a +0.005) y clara
+en PianoVAM (+0.02 a +0.03); `perdedoras` y `conflictos` empatan.
+
+**Resultados:** pendientes (Colab, sin GPU).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1130,7 +1180,8 @@ Con la estricta la demo no había cambiado: la red no marcó una nota "de más" 
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
    Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
-   tocó"~~ (**hecho en E22**, gana la variante amplia) y emparejar mejor las notas repetidas.
+   tocó"~~ (**hecho en E22**, gana la variante amplia) y ~~emparejar mejor las notas repetidas~~ (listo
+   como E23).
 
 
 ## Estado de los experimentos
@@ -1160,6 +1211,7 @@ Con la estricta la demo no había cambiado: la red no marcó una nota "de más" 
 | E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
 | E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
 | E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
+| E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **controles hechos; por correr en Colab** |
 
 ## Limitaciones (para el informe)
 

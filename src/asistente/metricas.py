@@ -281,3 +281,94 @@ def reubicar_omitidas(estado, dev, dev_regla, partitura, modo: str = "estricta",
         estado[i : i + largo, k] = CORRECTA
         dev[i, k] = dev_regla[i, k]
     return estado, dev
+
+
+def _emparejar_1d(escritos: list, golpes: list, radio: int) -> dict:
+    """Empareja uno a uno inicios escritos y golpes de audio de UNA tecla (listas ordenadas de pasos), a
+    <= `radio` pasos, minimizando la distancia total. Como en el tiempo no conviene cruzar parejas, basta
+    una tabla (programación dinámica) como la de alinear dos secuencias. Dejar una nota escrita sin golpe
+    cuesta radio + 1 (peor que cualquier pareja válida); dejar un golpe sin nota no cuesta (puede ser una
+    nota de más). Devuelve {inicio escrito: golpe}."""
+    n, m, salto = len(escritos), len(golpes), radio + 1
+    c = np.zeros((n + 1, m + 1))
+    c[1:, 0] = salto * np.arange(1, n + 1)
+    for a in range(1, n + 1):
+        for b in range(1, m + 1):
+            mejor = min(c[a - 1, b] + salto, c[a, b - 1])
+            d = abs(escritos[a - 1] - golpes[b - 1])
+            if d <= radio:
+                mejor = min(mejor, c[a - 1, b - 1] + d)
+            c[a, b] = mejor
+    out, a, b = {}, n, m
+    while a > 0 and b > 0:
+        d = abs(escritos[a - 1] - golpes[b - 1])
+        if d <= radio and c[a, b] == c[a - 1, b - 1] + d:
+            out[escritos[a - 1]] = golpes[b - 1]
+            a, b = a - 1, b - 1
+        elif c[a, b] == c[a, b - 1]:
+            b -= 1
+        else:
+            a -= 1
+    return out
+
+
+def regla_emparejada(A, partitura, paso_s: float = 0.04, busqueda_ms: float = 320.0, umbral: float = 0.5):
+    """Como la regla (`linea_base.predecir_regla`, ancla en la partitura), pero cada golpe de audio explica
+    una sola nota escrita (E23). Devuelve (dev (T,88) en unidades de 100 ms en los inicios escritos,
+    conflicto (T,88) bool, perdedora (T,88) bool):
+    - conflicto: inicios escritos cuyo golpe más cercano (lo que usa la regla de siempre) también es el más
+      cercano de otra nota escrita de la misma tecla;
+    - perdedora: de esas, las que se quedaron sin golpe al emparejar uno a uno.
+    Fuera de los conflictos, el resultado es el de la regla de siempre.
+    """
+    A = np.asarray(A)
+    escrito = np.asarray(partitura) > 0.5
+    T = len(A)
+    radio = int(round(busqueda_ms / 1000.0 / paso_s))
+    ini = inicios_partitura(escrito)
+    por_tecla: dict = {}
+    for k, i in picos(A, umbral):
+        por_tecla.setdefault(k, []).append(i)
+    dev = np.zeros((T, A.shape[1]), np.float32)
+    conflicto = np.zeros((T, A.shape[1]), bool)
+    perdedora = np.zeros((T, A.shape[1]), bool)
+    a_ms = paso_s * 1000.0 / UNIDAD_DEV_MS
+    for k in range(A.shape[1]):
+        escritos = [int(i) for i in np.nonzero(ini[:, k])[0]]
+        golpes = sorted(por_tecla.get(k, []))
+        if not escritos or not golpes:
+            continue
+        cercano = {}
+        for i in escritos:
+            cand = [j for j in golpes if abs(j - i) <= radio]
+            if cand:
+                cercano[i] = min(cand, key=lambda j: abs(j - i))
+        usados: dict = {}
+        for i, j in cercano.items():
+            usados.setdefault(j, []).append(i)
+        en_conflicto = {i for lista in usados.values() if len(lista) > 1 for i in lista}
+        pareja = _emparejar_1d(escritos, golpes, radio)
+        for i in escritos:
+            j = pareja.get(i) if i in en_conflicto else cercano.get(i)
+            if j is not None:
+                dev[i, k] = (j - i) * a_ms
+            conflicto[i, k] = i in en_conflicto
+            perdedora[i, k] = i in en_conflicto and i not in pareja
+    return dev, conflicto, perdedora
+
+
+def aplicar_emparejamiento(dev, dev_emp, conflicto, perdedora, modo: str = "perdedoras"):
+    """Corrige los ms combinados con el emparejamiento uno a uno de `regla_emparejada` (E23):
+    - "perdedoras": las notas que se quedaron sin golpe de audio pierden sus ms (0: sin aviso de tiempo),
+      porque los tomaban prestados de otra nota de la misma tecla;
+    - "conflictos": además, toda nota en conflicto usa solo los ms emparejados (sin la red);
+    - "no": sin cambios. Devuelve una copia."""
+    if modo == "no":
+        return dev
+    if modo not in ("perdedoras", "conflictos"):
+        raise ValueError(f"modo de emparejamiento desconocido: {modo}")
+    dev = np.array(dev, copy=True)
+    if modo == "conflictos":
+        dev[conflicto] = dev_emp[conflicto]
+    dev[perdedora] = 0.0
+    return dev

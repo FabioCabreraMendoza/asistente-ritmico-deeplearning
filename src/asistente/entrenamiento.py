@@ -16,6 +16,7 @@ from .constantes import CLASES, RAMAS, UNIDAD_DEV_MS
 from .datos import Ventanas
 from .linea_base import predecir_regla
 from .metricas import (
+    aplicar_emparejamiento,
     avisos,
     avisos_por_nota,
     combinar_ms,
@@ -24,6 +25,7 @@ from .metricas import (
     f1_por_clase,
     mae_ms,
     reanclar_en_partitura,
+    regla_emparejada,
     reubicar_omitidas,
 )
 from .modelo import AsistenteRitmo
@@ -201,9 +203,12 @@ def predictor_red_en_partitura(predictor, cfg: Config):
     return f
 
 
-def predictor_combinado(predictor, cfg: Config, modo: str, umbral_ms: float = 0.0, reubicar: str = "no"):
+def predictor_combinado(
+    predictor, cfg: Config, modo: str, umbral_ms: float = 0.0, reubicar: str = "no", emparejar: str = "no"
+):
     """Estado de la red + ms combinados de la red y la regla según `modo` (ver `combinar_ms`). `reubicar`:
-    notas muy desviadas en vez de "no se tocó" (`metricas.reubicar_omitidas`, E22)."""
+    notas muy desviadas en vez de "no se tocó" (`metricas.reubicar_omitidas`, E22). `emparejar`: cada golpe
+    de audio explica una sola nota escrita de su tecla (`metricas.regla_emparejada`, E23)."""
     from dataclasses import replace
 
     cfg_p = replace(cfg, modelo=replace(cfg.modelo, ancla_dev="partitura"))  # la regla mide en el inicio escrito
@@ -212,8 +217,14 @@ def predictor_combinado(predictor, cfg: Config, modo: str, umbral_ms: float = 0.
     def f(X, apagar=()):
         estado, dev_red = red(X, apagar)
         _, dev_regla = regla(X, apagar)
+        S = X[:, RAMAS["partitura"]]
+        if emparejar != "no":
+            A = X[:, RAMAS["audio"]] if "audio" not in apagar else np.zeros_like(X[:, RAMAS["audio"]])
+            dev_regla, conf, perd = regla_emparejada(A, S, cfg.datos.paso_s)
         dev = combinar_ms(dev_red, dev_regla, modo, cfg.evaluacion.tol_ms, umbral_ms)
-        return reubicar_omitidas(estado, dev, dev_regla, X[:, RAMAS["partitura"]], reubicar)
+        if emparejar != "no":
+            dev = aplicar_emparejamiento(dev, dev_regla, conf, perd, emparejar)
+        return reubicar_omitidas(estado, dev, dev_regla, S, reubicar)
 
     return f
 

@@ -1,0 +1,21 @@
+experimento: E23_notas_repetidas
+pregunta: >
+  La regla mide cada nota escrita con el golpe de audio más cercano de su tecla, por separado: si hay dos
+  notas escritas de la misma tecla cerca y solo una se tocó (o el detector perdió un golpe), las dos usan el
+  mismo golpe y una recibe ms prestados. Si cada golpe explica una sola nota escrita (emparejamiento uno a
+  uno, como alinear dos listas ordenadas), ¿mejoran los avisos? Se reevalúan las redes guardadas de E19 y
+  E20, sin reentrenar, sobre lo mejor de E22 (promedio + reubicar amplia).
+hipotesis: >
+  Diagnóstico (red de 24 tramos, valid de partituras): 57 notas escritas en conflicto; de las 26 que se quedan
+  sin golpe, 10 se tocaron a tiempo (su golpe no se detectó), 9 no se tocaron y 7 estaban desviadas. Quitarles
+  los ms prestados ayuda a 19 de 26; marcarlas "no se tocó" se equivocaría en 17 (descartado). En esa red el
+  efecto es chico (avisos 0.643 -> 0.646): en los ejercicios lentos hay pocas notas repetidas pegadas. En
+  PianoVAM, con notas rápidas y repetidas, el efecto debería ser mayor.
+modelos:
+  - E19_red_sola_partituras/partituras_112
+  - E20_red_sola_pianovam/pv_maestro_96_partitura
+  - E20_red_sola_pianovam/pv_maestro_192_partitura
+estrategias:
+  promedio_amplia: {modo: promedio, reubicar: amplia}  # lo mejor de E22
+  perdedoras: {modo: promedio, reubicar: amplia, emparejar: perdedoras}
+  conflictos: {modo: promedio, reubicar: amplia, emparejar: conflictos}

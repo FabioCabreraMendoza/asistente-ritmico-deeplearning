@@ -515,3 +515,61 @@ def test_texto_marca_muy_desviada():
         Aviso("temprano", 39, 0, 0.0, 1, 3.0, -280.0).texto() == "tiempo 3 · Do4: 280 ms antes de tiempo (muy desviada)"
     )
     assert Aviso("tarde", 39, 0, 0.0, 1, 3.0, 120.0).texto() == "tiempo 3 · Do4: 120 ms tarde"
+
+
+# ------------------------------------------------------------------ E23: notas repetidas de la misma tecla
+def test_emparejar_1d_uno_a_uno():
+    from asistente.metricas import _emparejar_1d
+
+    # dos notas escritas (10 y 20) y un solo golpe en 17: la regla de siempre se lo daría a las dos
+    assert _emparejar_1d([10, 20], [17], radio=8) == {20: 17}
+    assert _emparejar_1d([10, 20], [12, 19], radio=8) == {10: 12, 20: 19}
+    assert _emparejar_1d([10], [30], radio=8) == {}  # fuera del radio
+    assert _emparejar_1d([10, 14], [11, 13], radio=8) == {10: 11, 14: 13}  # sin cruzar parejas
+
+
+def test_regla_emparejada_no_presta_golpes():
+    from asistente.metricas import aplicar_emparejamiento, regla_emparejada
+
+    T, k = 60, 40
+    S = np.zeros((T, 88))
+    S[10:16, k] = 1  # Mi4 escrito en 10 (no se toca)
+    S[20:26, k] = 1  # Mi4 escrito en 20, tocado 3 pasos antes (120 ms)
+    S[40:46, k + 2] = 1  # otra tecla, sin conflicto: tocada 2 pasos tarde
+    A = np.zeros((T, 88))
+    A[17, k] = 0.9
+    A[42, k + 2] = 0.9
+    _, d_vieja = predecir_regla(np.hstack([np.zeros((T, 88)), A, S]).astype(np.float32), ancla="partitura")
+    assert d_vieja[10, k] == pytest.approx(2.8) and d_vieja[20, k] == pytest.approx(-1.2)  # el golpe se usa dos veces
+    dev, conf, perd = regla_emparejada(A, S)
+    assert dev[20, k] == pytest.approx(-1.2) and dev[10, k] == 0  # el golpe es de la nota en 20
+    assert conf[10, k] and conf[20, k] and perd[10, k] and not perd[20, k]
+    assert dev[40, k + 2] == pytest.approx(0.8) and not conf[40, k + 2]  # sin conflicto: como la regla
+    comb = np.zeros((T, 88), np.float32)
+    comb[10, k], comb[20, k] = 2.0, -0.5  # p. ej. el promedio con la red
+    p = aplicar_emparejamiento(comb, dev, conf, perd, "perdedoras")
+    assert p[10, k] == 0 and p[20, k] == pytest.approx(-0.5)
+    c = aplicar_emparejamiento(comb, dev, conf, perd, "conflictos")
+    assert c[10, k] == 0 and c[20, k] == pytest.approx(-1.2)
+    assert aplicar_emparejamiento(comb, dev, conf, perd, "no") is comb
+    with pytest.raises(ValueError):
+        aplicar_emparejamiento(comb, dev, conf, perd, "otro")
+
+
+def test_reporte_con_emparejamiento():
+    """El reporte con emparejar: la nota escrita que no se tocó ya no recibe los ms del golpe de su vecina."""
+    from asistente.reporte import reporte_hibrido
+
+    T, k = 60, 40
+    X = np.zeros((T, 264), np.float32)
+    S, A = RAMAS["partitura"].start, RAMAS["audio"].start
+    X[10:16, S + k] = 1
+    X[20:26, S + k] = 1
+    X[17, A + k] = 0.9
+    est = np.zeros((T, 88), int)
+    est[10:16, k] = CORRECTA  # la red se equivoca: cree que la primera también se tocó
+    est[17:26, k] = CORRECTA
+    sin = reporte_hibrido(est, X, 75.0, ms="regla", reubicar="no", emparejar="no")
+    con = reporte_hibrido(est, X, 75.0, ms="regla", reubicar="no")  # "perdedoras", por defecto
+    assert [(a.tipo, a.paso) for a in sin] == [("tarde", 10), ("temprano", 20)]  # 280 ms tarde, prestado
+    assert [(a.tipo, a.paso, round(a.ms)) for a in con] == [("temprano", 20, -120)]

@@ -61,8 +61,14 @@ REUBICAR = ("promedio", "promedio_estricta", "promedio_amplia")
 COLUMNAS_REUBICAR = columnas_estrategias(
     REUBICAR, extra=[("f1_aviso_omitida", "No tocada"), ("f1_aviso_tarde", "Tarde"), ("f1_aviso_temprano", "Antes")]
 )
+# E23: notas repetidas de la misma tecla (metricas.regla_emparejada)
+EMPAREJAR = ("promedio_amplia", "perdedoras", "conflictos")
+COLUMNAS_EMPAREJAR = columnas_estrategias(
+    EMPAREJAR, extra=[("f1_aviso_omitida", "No tocada"), ("f1_aviso_tarde", "Tarde"), ("f1_aviso_temprano", "Antes")]
+)
 TABLAS = {
     "general": COLUMNAS,
+    "emparejar": COLUMNAS_EMPAREJAR,
     "red_vs_hibrido": COLUMNAS_RED_HIBRIDO,
     "estrategias": COLUMNAS_ESTRATEGIAS,
     "reubicar": COLUMNAS_REUBICAR,

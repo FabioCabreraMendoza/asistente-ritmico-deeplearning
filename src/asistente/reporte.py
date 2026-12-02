@@ -16,7 +16,15 @@ import numpy as np
 
 from .constantes import CLASES, LA0, NOMBRES_NOTA, RAMAS, UNIDAD_DEV_MS
 from .linea_base import predecir_regla
-from .metricas import avisos, avisos_por_nota, combinar_ms, inicios_partitura, reubicar_omitidas
+from .metricas import (
+    aplicar_emparejamiento,
+    avisos,
+    avisos_por_nota,
+    combinar_ms,
+    inicios_partitura,
+    regla_emparejada,
+    reubicar_omitidas,
+)
 
 MUY_DESVIADA_MS = 200  # en el texto, a partir de aquí se marca "(muy desviada)"
 
@@ -139,6 +147,7 @@ def reporte_hibrido(
     dev_red=None,
     ms: str = "promedio",
     reubicar: str = "amplia",
+    emparejar: str = "perdedoras",
 ) -> list:
     """Reporte recomendado. estado: (T,88) predicho por la red. X: (T,264) entradas.
 
@@ -151,12 +160,21 @@ def reporte_hibrido(
     tocó" (`metricas.reubicar_omitidas`). Por defecto "amplia", la mejor en E22 en los dos dominios y en las 3
     semillas (partituras 0.656 -> 0.680; PianoVAM 0.741 -> 0.811 con 96 grabaciones); "no" deja el reporte
     como antes.
+    emparejar: "perdedoras" o "conflictos" para que un golpe de audio explique una sola nota escrita de su
+    tecla (notas repetidas, `metricas.regla_emparejada`, E23). Por defecto "perdedoras": en los controles de
+    CPU subió los avisos en partituras (0.643 -> 0.645) y sobre todo en PianoVAM (0.746 -> 0.775); falta
+    confirmarlo con 3 semillas en E23. "no" deja el reporte como antes.
     Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
     _, dev_regla = predecir_regla(X, paso_s, ancla="partitura")
+    S = X[:, RAMAS["partitura"]]
+    if emparejar != "no":
+        dev_regla, conf, perd = regla_emparejada(X[:, RAMAS["audio"]], S, paso_s)
     if ms != "regla" and dev_red is None:
         raise ValueError(f'ms="{ms}" necesita dev_red (los ms de la red); con solo la regla usar ms="regla"')
     dev = combinar_ms(dev_red if dev_red is not None else dev_regla, dev_regla, ms, tol_ms)
-    estado, dev = reubicar_omitidas(estado, dev, dev_regla, X[:, RAMAS["partitura"]], reubicar)
+    if emparejar != "no":
+        dev = aplicar_emparejamiento(dev, dev_regla, conf, perd, emparejar)
+    estado, dev = reubicar_omitidas(estado, dev, dev_regla, S, reubicar)
     return construir_reporte(
         estado,
         dev * UNIDAD_DEV_MS,
