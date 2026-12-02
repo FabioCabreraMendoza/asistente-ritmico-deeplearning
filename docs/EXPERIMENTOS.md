@@ -1319,11 +1319,21 @@ rúbrica exige los detectores reales. Lo verificado:
   tramo, y nuestra corrida coincide con ellas en **0.988**), y 0.964 en los primeros 8 s de
   `2024-02-14_19-55-17`. El paper reporta 0.909 en todo el test; son tramos cortos.
 - **CRNN** (`piano_transcription_inference` 0.0.6): `transcribe(...)["output_dict"]["reg_onset_output"]` existe,
-  de forma (cuadros a 100 por s, 88), según su código fuente. **Sin correr todavía**: sus pesos están en Zenodo y
-  este entorno no lo alcanza; se corre en Colab. Ojo: carga sus pesos con `strict=False` (un nombre que no coincida
-  fallaría en silencio), por eso `scripts/verificar_detectores.py` mide su F1 de inicios contra el MIDI real.
+  de forma (cuadros a 100 por s, 88), según su código fuente. Carga sus pesos con `strict=False` (un nombre que no
+  coincida fallaría en silencio): por eso se mide su F1 de inicios contra el MIDI real.
+- **Los dos, sobre las 9 grabaciones de test (Colab, T4, 180 s cada una)**: tabla en
+  [`resultados/detectores_test.md`](resultados/detectores_test.md).
 
-### E26 — Detectores reales en test (por correr en Colab con GPU)
+| Detector real | F1 medio contra el MIDI real (mín.-máx.) | Publicado |
+|---|---|---|
+| V2N, *key hold* del video | **0.918** (0.881-0.953) | 0.909 (test de PianoVAM) |
+| CRNN, inicios del audio (±40 ms) | **0.969** (0.953-0.995) | 0.967 (MAESTRO) |
+
+  Los dos rinden lo publicado (la CRNN cargó bien). **Desfase entre audio y video: 0 ms en 8 de 9 grabaciones y
+  −40 ms (un paso) en la otra**: en PianoVAM no hace falta corregirlo. Coincide con lo que el simulador asumía
+  (calibrado a 0.909 y 0.967, D1 y D7).
+
+### E26 — Detectores reales en test
 
 Configuración: [`configs/E26_detectores_reales.yaml`](../configs/E26_detectores_reales.yaml) (`datos.fuente_eval:
 pianovam`: valid y test con las salidas reales de V2N y la CRNN, guardadas en `{raiz}/feats/`). Antes hay que
@@ -1338,7 +1348,39 @@ solo imitó en su F1. Se espera una caída frente a E25 (0.913 con la red de 96 
 chico; si es grande, lo que más cae son los avisos de tiempo. El orden debería mantenerse. Si la caída es grande,
 el siguiente paso es entrenar o afinar la red con salidas reales.
 
-**Resultados:** pendientes.
+**Resultados (2/12, Colab, Tesla T4, 3 semillas).** Tabla: [`resultados/E26_detectores_reales.md`](resultados/E26_detectores_reales.md).
+
+F1 de avisos por nota en las 9 grabaciones de test, con los detectores simulados (E25) y con los reales (E26):
+
+| | Simulados (E25), red de 96 / 192 | **Reales (E26)**, red de 96 / 192 |
+|---|---|---|
+| regla sola | 0.431 / 0.431 | 0.489 / 0.489 |
+| híbrido (E11-E14) | 0.794 / 0.811 | 0.654 / 0.661 |
+| red sola | 0.805 / 0.827 | 0.635 / 0.651 |
+| **final** (`emparejado`, el reporte) | 0.913 / 0.916 | **0.824 / 0.822** |
+| **`golpe_libre`** (recomendada para PianoVAM en E24) | 0.926 / 0.927 | **0.880 / 0.882** |
+
+| Con detectores reales, red de 96 | final | golpe_libre |
+|---|---|---|
+| precisión / recall | 0.78 / 0.87 | 0.89 / 0.87 |
+| "de más" | 0.667 | 0.821 |
+| no tocada / tarde / antes | 0.937 / 0.858 / 0.906 | |
+| ms en notas desviadas (regla sola: 54.5) | 46.9 | |
+| F1 macro de la red (simulados: 0.854) | 0.668 | |
+
+1. **El orden se mantiene con detectores reales:** regla < híbrido < final, y final supera al híbrido en las 6
+   combinaciones (+0.16 a +0.18). Lo construido en E21-E24 sirve igual, y más: con detectores reales la mejora
+   frente al híbrido es mayor que con simulados (+0.17 contra +0.12).
+2. **La caída frente a lo simulado (0.913 → 0.824) viene casi toda de "de más"** (0.855 → 0.667; precisión 0.91 →
+   0.78): con el video real aparecen más tramos "de más" sin golpe de audio que con el simulado. `golpe_libre`,
+   que exige ese golpe, la recupera (0.821) y queda en **0.880** (+0.05 a +0.06 sobre final en las 6
+   combinaciones). Es el mismo diagnóstico de E24, ahora con detectores reales. La recomendación de E24 para
+   PianoVAM (`golpe_libre`) se había tomado en valid, antes de mirar este test.
+3. **La red se resiente:** F1 macro 0.854 → 0.668 y red sola 0.805 → 0.635. Se entrenó con detectores
+   simulados y ahora ve señales reales (cambio de dominio). Lo que la protege son las reglas de E21-E24, que se
+   apoyan en el audio, y el audio real se parece mucho al simulado.
+4. **Siguiente paso (E27):** afinar la red con salidas reales de V2N y la CRNN (*fine-tuning*), o entrenarla desde
+   cero con ellas, y comparar en valid.
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1450,7 +1492,7 @@ el siguiente paso es entrenar o afinar la red con salidas reales.
 | E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
 | E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **hecho** (se mantiene el orden; final 0.662 / 0.913) |
-| E26 | **Detectores reales** (V2N y la CRNN) en test, redes de E20 sin reentrenar | **listo; por correr en Colab (GPU)** |
+| E26 | **Detectores reales** (V2N y la CRNN) en test, redes de E20 sin reentrenar | **hecho** (final 0.824; golpe_libre 0.880) |
 
 ## Limitaciones (para el informe)
 
