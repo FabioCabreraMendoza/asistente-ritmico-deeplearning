@@ -21,10 +21,11 @@ python -m asistente.experimento --barrido configs/E01_ablacion_ramas.yaml # vari
 python -m asistente.resumen E01_ablacion_ramas                           # tabla de resultados
 python scripts/calibrar_detectores.py                                     # calidad de los detectores simulados
 python scripts/descargar_partituras.py                                     # partituras de iniciación (Mutopia)
+python -m asistente.reevaluar configs/E21_avisos_red.yaml --resultados resultados  # reevaluar redes guardadas
 ```
 
 En Colab (con GPU): abrir `notebooks/Experimentos_colab.ipynb`. Clona la rama, descarga los datos a Drive
-(partituras de Mutopia y MAESTRO; PianoVAM se baja solo), corre E17 a E20 con 3 semillas (`--saltar-hechas`
+(partituras de Mutopia y MAESTRO; PianoVAM se baja solo), corre E17 a E21 con 3 semillas (`--saltar-hechas`
 retoma si Colab se desconecta) y descarga el registro. Para sumarlo al repositorio:
 `python scripts/unir_registros.py experimentos_colab.csv`.
 

@@ -222,3 +222,48 @@ def test_barrido_guarda_los_pesos(tmp_path):
     assert len(pesos) == 1 and f[0]["parametros"] > 0
     m = AsistenteRitmo(C.Modelo(oculto=8))
     m.load_state_dict(torch.load(pesos[0]))  # se puede volver a cargar
+
+
+# ------------------------------------------------------------------ E21: estrategias para los ms y los avisos
+def test_combinar_ms():
+    from asistente.entrenamiento import combinar_ms
+
+    red = np.array([[1.2, 0.8, -0.9, 0.3]], np.float32)  # 120, 80, -90 y 30 ms
+    regla = np.array([[0.9, -0.6, 0.0, 1.0]], np.float32)
+    # la regla confirma la 1.ª y la 4.ª (mismo lado, >= 50 ms); en la 4.ª quedan los 30 ms de la red (sin aviso)
+    assert np.allclose(combinar_ms(red, regla, "confirmada", 50), [[1.2, 0, 0, 0.3]])
+    assert np.allclose(combinar_ms(red, regla, "promedio"), (red + regla) / 2)
+    assert np.allclose(combinar_ms(red, regla, "umbral", 50, umbral_ms=85), [[1.2, 0, -0.9, 0]])
+    assert combinar_ms(red, regla, "red") is red and combinar_ms(red, regla, "regla") is regla
+    with pytest.raises(ValueError):
+        combinar_ms(red, regla, "otra")
+
+
+def test_reevaluar_repite_lo_anotado_al_entrenar(tmp_path):
+    import yaml
+
+    from asistente import reevaluar
+    from asistente.experimento import correr_barrido
+    from asistente.registro import leer
+
+    base = {
+        "datos": {"n_train": 2, "n_valid": 1, "n_test": 1, "dur_s": 8},
+        "simulacion": {"modo": "desde_partitura"},
+        "modelo": {"oculto": 8, "ancla_dev": "partitura"},
+        "entrenamiento": {"epocas": 2},
+    }
+    (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
+    (tmp_path / "b.yaml").write_text(
+        yaml.safe_dump({"experimento": "P", "base": "base.yaml", "semillas": [1], "variantes": {"red": {}}})
+    )
+    f = correr_barrido(str(tmp_path / "b.yaml"), "", str(tmp_path / "res"), guardar_modelo=True)[0]
+    estr = {"regla": {"modo": "regla"}, "red": {"modo": "red"}, "confirmada": {"modo": "confirmada"}}
+    (tmp_path / "e.yaml").write_text(yaml.safe_dump({"experimento": "R", "modelos": ["P/red"], "estrategias": estr}))
+    reg = tmp_path / "r.csv"
+    reevaluar.main([str(tmp_path / "e.yaml"), "--resultados", str(tmp_path / "res"), "--registro", str(reg)])
+    (r,) = leer(str(reg))
+    # mismo valid y misma red: "regla" es el híbrido y "red" la red sola de E19-E20
+    assert float(r["valid_regla_f1_avisos"]) == pytest.approx(f["valid_hibrido_nota_f1_avisos"])
+    assert float(r["valid_red_f1_avisos"]) == pytest.approx(f["valid_red_nota_f1_avisos"])
+    assert float(r["valid_f1_macro"]) == pytest.approx(f["valid_f1_macro"])
+    assert r["variante"] == "red" and r["origen"] == "P/red" and 0 <= float(r["valid_confirmada_f1_avisos"]) <= 1

@@ -855,6 +855,64 @@ E20, PianoVAM + MAESTRO (evaluado en PianoVAM valid):
 - Pesos guardados en Drive: `resultados/E19_red_sola_partituras/` y `resultados/E20_red_sola_pianovam/`
   (`modelo_e27c234.pt` por semilla).
 
+### E21 — Con la misma red, ¿cómo decidir los avisos? (sin reentrenar)
+
+Configuración: [`configs/E21_avisos_red.yaml`](../configs/E21_avisos_red.yaml). Comando nuevo:
+`python -m asistente.reevaluar` carga los pesos guardados en E19 y E20, reconstruye el mismo valid (misma
+semilla) y prueba estrategias para decidir los ms y los avisos (`entrenamiento.combinar_ms`). No entrena:
+en Colab tarda minutos y no necesita GPU. Tabla: `python -m asistente.resumen E21_avisos_red --columnas
+estrategias`.
+
+**Pregunta.** En E19 la red mide mejor que la regla los ms de las notas desviadas (49 contra 62 ms), pero
+da más avisos falsos (precisión 0.67 contra 0.73) y pierde con el híbrido A. ¿Se pueden conservar sus ms
+sin sus avisos falsos?
+
+**Estrategias** (todas con el estado de la misma red; solo cambia de dónde salen los ms):
+
+| Nombre | ms | Cuándo avisa "tarde" o "temprano" |
+|---|---|---|
+| `regla` | la regla (el híbrido A) | si la regla ve >= 50 ms |
+| `red` | la red (la red sola) | si la red ve >= 50 ms |
+| `confirmada` | la red | si la red ve >= 50 ms **y** la regla (el audio) ve >= 50 ms hacia el mismo lado |
+| `promedio` | media de las dos | si la media es >= 50 ms |
+| `umbral_75`, `umbral_100` | la red | si la red ve >= 75 o >= 100 ms |
+
+Una analogía: dos jueces miran la misma carrera. La red ve mejor cuánto se atrasó un corredor lento,
+pero a veces marca falta a uno que llegó a tiempo. `confirmada` solo pita cuando los dos jueces ven la
+falta, y anota el tiempo del juez más preciso.
+
+**Hipótesis (escrita antes de correr).** En partituras gana `confirmada`: sube la precisión (corta los
+avisos falsos de la red en notas a tiempo) y conserva los ms de la red. Puede perder algo de recall en notas
+que la regla no encuentra. `promedio` queda entre la red y la regla. Los umbrales suben la precisión pero
+bajan el recall, porque las desviaciones de 50 a 75 ms son justo las que más se escapan (E17). En PianoVAM la
+confirmación puede costar más recall, porque ahí la regla se confunde más (notas densas).
+
+**Control:** las filas `regla` y `red` deben repetir los avisos del híbrido y de la red sola de E19 y E20. Lo
+comprueba una prueba automática (`test_reevaluar_repite_lo_anotado_al_entrenar`).
+
+**Cuidado con la conclusión:** se elige entre 6 estrategias mirando valid y se reporta en valid. El sesgo es
+leve, pero la confirmación final va en test, al cierre del hito.
+
+**Control en CPU (2/12; una red de 24 tramos, 1 semilla; no es la de E19).** La reevaluación repite
+exactamente lo anotado al entrenar (híbrido 0.6264, red sola 0.5826, F1 macro 0.7662). Resultados
+preliminares:
+
+| Estrategia | Avisos por nota | Precisión | Recall | ms en notas desviadas |
+|---|---|---|---|---|
+| `regla` (híbrido A) | **0.626** | 0.70 | 0.57 | 61.7 |
+| `red` | 0.583 | 0.58 | 0.59 | 61.7 |
+| `confirmada` | 0.603 | **0.73** | 0.51 | 83.2 |
+| `promedio` | 0.620 | 0.64 | **0.60** | **55.0** |
+| `umbral_75` | 0.578 | 0.67 | 0.51 | 75.0 |
+| `umbral_100` | 0.549 | 0.71 | 0.45 | 84.1 |
+
+Con 24 tramos la red todavía no mide mejor que la regla (62 ms las dos), así que aquí no hay ms buenos que
+conservar. `confirmada` sí corta los avisos falsos (la mejor precisión), pero pierde recall: cuando la regla
+no encuentra la desviación, tampoco avisa. Lo que importa es la red de 112 tramos (49 ms), que se evalúa en
+Colab.
+
+**Resultados:** pendientes (Colab, redes de E19 y E20).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -912,7 +970,7 @@ E20, PianoVAM + MAESTRO (evaluado en PianoVAM valid):
 4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
    aplica.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**. Siguiente: en partituras, bajar los avisos falsos de
-   la red (p. ej. exigir |desviación| mayor para avisar si el audio no confirma) y volver a compararla.
+   la red y volver a compararla: listo como E21.
 
 
 ## Estado de los experimentos
@@ -940,6 +998,7 @@ E20, PianoVAM + MAESTRO (evaluado en PianoVAM valid):
 | E18 | Escalar PianoVAM + MAESTRO: 12 → 24 → 48 → 96 grabaciones | **hecho** (96 y 3 semillas en Colab con GPU) |
 | E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **hecho** (gana el híbrido A, por poco) |
 | E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
+| E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **listo, por correr en Colab** |
 
 ## Limitaciones (para el informe)
 

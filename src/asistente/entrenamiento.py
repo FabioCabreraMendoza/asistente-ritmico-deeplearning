@@ -199,6 +199,47 @@ def predictor_red_en_partitura(predictor, cfg: Config):
     return f
 
 
+def combinar_ms(dev_red, dev_regla, modo: str, tol_ms: float = 50.0, umbral_ms: float = 0.0):
+    """Cómo se deciden los ms de cada nota a partir de la red y de la regla (E21). Entradas y salida en
+    unidades de 100 ms, leídas en los inicios escritos.
+
+    - regla: los ms de la regla (el híbrido).
+    - red: los ms de la red (la red sola).
+    - confirmada: los ms de la red, pero solo si la regla también ve una desviación >= tol_ms hacia el
+      mismo lado (el audio "confirma"); si no, 0 (sin aviso de tiempo).
+    - promedio: la media de los dos.
+    - umbral: los ms de la red, pero solo si |red| >= umbral_ms (más exigente que tol_ms para avisar).
+    """
+    tol = tol_ms / UNIDAD_DEV_MS
+    if modo == "regla":
+        return dev_regla
+    if modo == "red":
+        return dev_red
+    if modo == "confirmada":
+        ok = (np.abs(dev_regla) >= tol) & (np.sign(dev_regla) == np.sign(dev_red))
+        return np.where(ok, dev_red, 0.0).astype(np.float32)
+    if modo == "promedio":
+        return ((dev_red + dev_regla) / 2).astype(np.float32)
+    if modo == "umbral":
+        return np.where(np.abs(dev_red) >= umbral_ms / UNIDAD_DEV_MS, dev_red, 0.0).astype(np.float32)
+    raise ValueError(f"modo de ms desconocido: {modo}")
+
+
+def predictor_combinado(predictor, cfg: Config, modo: str, umbral_ms: float = 0.0):
+    """Estado de la red + ms combinados de la red y la regla según `modo` (ver `combinar_ms`)."""
+    from dataclasses import replace
+
+    cfg_p = replace(cfg, modelo=replace(cfg.modelo, ancla_dev="partitura"))  # la regla mide en el inicio escrito
+    red, regla = predictor_red_en_partitura(predictor, cfg), predictor_regla(cfg_p)
+
+    def f(X, apagar=()):
+        estado, dev_red = red(X, apagar)
+        _, dev_regla = regla(X, apagar)
+        return estado, combinar_ms(dev_red, dev_regla, modo, cfg.evaluacion.tol_ms, umbral_ms)
+
+    return f
+
+
 def evaluar_completo(predictor, datos, cfg: Config, prefijo: str) -> dict:
     res = {f"{prefijo}_{k}": v for k, v in evaluar(predictor, datos, cfg).items()}
     if cfg.evaluacion.sensibilidad:

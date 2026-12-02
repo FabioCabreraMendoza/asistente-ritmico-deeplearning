@@ -40,7 +40,16 @@ COLUMNAS_RED_HIBRIDO = [
     ("valid_red_nota_mae_desv_ms", "ms red (desviadas)", 1),
     ("valid_hibrido_nota_mae_desv_ms", "ms híbrido = regla (desviadas)", 1),
 ]
-TABLAS = {"general": COLUMNAS, "red_vs_hibrido": COLUMNAS_RED_HIBRIDO}
+# E21: estrategias para decidir los ms y los avisos con la misma red (asistente.reevaluar).
+ESTRATEGIAS = ("regla", "red", "confirmada", "promedio", "umbral_75", "umbral_100")
+COLUMNAS_ESTRATEGIAS = (
+    [("valid_f1_macro", "F1 macro", 3)]
+    + [(f"valid_{e}_f1_avisos", f"Avisos {e}", 3) for e in ESTRATEGIAS]
+    + [(f"valid_{e}_prec_avisos", f"Precisión {e}", 2) for e in ESTRATEGIAS]
+    + [(f"valid_{e}_rec_avisos", f"Recall {e}", 2) for e in ESTRATEGIAS]
+    + [(f"valid_{e}_mae_desv_ms", f"ms {e}", 1) for e in ESTRATEGIAS]
+)
+TABLAS = {"general": COLUMNAS, "red_vs_hibrido": COLUMNAS_RED_HIBRIDO, "estrategias": COLUMNAS_ESTRATEGIAS}
 
 
 def tabla(filas: list, columnas=COLUMNAS) -> str:
