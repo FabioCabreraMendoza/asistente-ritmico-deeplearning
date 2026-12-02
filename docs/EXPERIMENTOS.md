@@ -958,8 +958,14 @@ ms en notas desviadas:
    cierre del hito.
 
 **Recomendación.** Para el reporte del estudiante: estado de la red + **ms promediados** de la red y la regla
-(`combinar_ms(..., "promedio")`), en los dos dominios. Hoy `reporte.reporte_hibrido` usa los ms de la regla:
-falta llevarle la opción `promedio` (cambio chico, sin reentrenar).
+(`combinar_ms(..., "promedio")`), en los dos dominios. **Hecho (2/12):** `reporte.reporte_hibrido` usa el
+promedio por defecto (recibe los ms de la red en `dev_red`; `ms="regla"` deja el híbrido de antes), y una
+prueba comprueba que da los mismos avisos que la evaluación de E21.
+
+**Matiz: el promedio ayuda cuando la red ya mide bien.** Con una red chica (24 tramos), la regla sigue
+ganando por poco: 0.626 contra 0.620 en el control de CPU, y en el tramo de la demo (`docs/ejemplo_reporte.md`,
+24 tramos y 40 épocas) F1 0.61 con la regla contra 0.60 con el promedio. Promediar con un cronómetro malo no
+mejora. Por eso el modelo que se entregue debe ser el de 112 tramos (o el de 96 o más grabaciones en PianoVAM).
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1022,7 +1028,8 @@ falta llevarle la opción `promedio` (cambio chico, sin reentrenar).
 4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
    aplica.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
-   (gana el promedio). Siguiente: llevar `promedio` al reporte del estudiante y confirmarlo en test.
+   (gana el promedio), y ya está en el reporte del estudiante. Siguiente: confirmarlo en test y rehacer la
+   demo con la red de 112 tramos (hoy usa una de 24, con la que el promedio no ayuda).
 
 
 ## Estado de los experimentos

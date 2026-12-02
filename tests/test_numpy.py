@@ -335,7 +335,7 @@ def test_reporte_hibrido_texto_y_resumen():
     X[40:55, S + k_omit] = 1  # tiempo 3: no se toca
     est[40:55, k_omit] = OMITIDA
     est[90:96, k_agr] = AGREGADA  # compás 2 (paso 90 = 3.6 s = pulso 4.5): de más
-    av = reporte_hibrido(est, X, bpm, pulsos_compas=4)
+    av = reporte_hibrido(est, X, bpm, pulsos_compas=4, ms="regla")  # los ms de la regla (E11-E14)
     assert [(a.tipo, a.nota, a.compas) for a in av] == [
         ("tarde", "Re4", 1),
         ("omitida", "Mi4", 1),
@@ -445,3 +445,35 @@ def test_fuente_que_no_alcanza_pasa_el_faltante(monkeypatch):
     sp = datos.armar_grabaciones(cfg)
     assert sp["train"].count("pianovam_midi") == 3 and sp["train"].count("maestro_midi") == 7
     assert sp["valid"] == ["pianovam_midi", "maestro_midi"]  # sin faltante, partes iguales como antes
+
+
+def test_reporte_con_ms_promediados():
+    """E21: con los ms promediados, una desviación que solo inventa la red no llega al estudiante."""
+    from asistente.metricas import avisos_por_nota, combinar_ms
+    from asistente.reporte import reporte_hibrido
+
+    T = 60
+    X = np.zeros((T, 264), np.float32)
+    est = np.zeros((T, 88), int)
+    S, A = RAMAS["partitura"].start, RAMAS["audio"].start
+    k_ok, k_tarde = 39, 41
+    X[0:15, S + k_ok] = 1  # tocada a tiempo: la regla ve 0 ms
+    X[0, A + k_ok] = 0.9
+    est[0:15, k_ok] = CORRECTA
+    X[20:35, S + k_tarde] = 1  # tocada 120 ms tarde: la regla ve 120 ms
+    X[23, A + k_tarde] = 0.9
+    est[23:38, k_tarde] = CORRECTA
+    dev_red = np.zeros((T, 88), np.float32)
+    dev_red[0, k_ok] = 0.6  # la red inventa 60 ms en la nota a tiempo
+    dev_red[20, k_tarde] = 1.4  # y ve 140 ms en la tarde
+    solo_red = reporte_hibrido(est, X, 75.0, dev_red=dev_red, ms="red")
+    prom = reporte_hibrido(est, X, 75.0, dev_red=dev_red)  # "promedio" por defecto
+    assert {(a.tipo, a.nota) for a in solo_red} == {("tarde", "Do4"), ("tarde", "Re4")}
+    assert [(a.tipo, a.nota) for a in prom] == [("tarde", "Re4")]  # (60 + 0) / 2 = 30 ms: sin aviso
+    assert prom[0].ms == pytest.approx(130)  # (140 + 120) / 2
+    # lo mismo que mide la evaluación de E21 (avisos por nota con los ms combinados)
+    _, dev_regla = predecir_regla(X, ancla="partitura")
+    ref = avisos_por_nota(est, combinar_ms(dev_red, dev_regla, "promedio") * 100, X[:, S : S + 88])
+    assert [(a.tipo, a.tecla, a.paso) for a in prom] == ref
+    with pytest.raises(ValueError):
+        reporte_hibrido(est, X, 75.0)  # el promedio necesita los ms de la red

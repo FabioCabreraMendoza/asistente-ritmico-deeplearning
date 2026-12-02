@@ -1,6 +1,7 @@
 """Demo para la defensa: lo que el asistente le dice al estudiante frente a lo que realmente pasó.
 
-Entrena la red con la configuración recomendada (híbrido A, partituras reales de iniciación), toma un tramo
+Entrena la red con la configuración recomendada (estado de la red y ms promediados de la red y la regla,
+E21; partituras reales de iniciación), toma un tramo
 de valid (obra no vista) tocado por un estudiante simulado del perfil niño y escribe los dos reportes, con
 la comparación, en docs/ejemplo_reporte.md. La partitura es real; el estudiante y los detectores son
 simulados: sirve para mostrar el formato y el tipo de aciertos y errores, no como resultado.
@@ -54,14 +55,17 @@ def main():
     X, est, dv, m = ds.datos[a.grabacion]
     S = X[:, RAMAS["partitura"]]
     ev, tol, minp = cfg.evaluacion, cfg.evaluacion.tol_ms, cfg.evaluacion.min_pasos_aviso
-    estado, _ = pred(X)
+    estado, dev_red = pred(X)  # red con ancla en la partitura: sus ms ya están en los inicios escritos
 
-    dicho = reporte_hibrido(estado, X, g["bpm"], g["compas"], cfg.datos.paso_s, tol, minp)
+    dicho = reporte_hibrido(estado, X, g["bpm"], g["compas"], cfg.datos.paso_s, tol, minp, dev_red=dev_red)
+    con_regla = reporte_hibrido(estado, X, g["bpm"], g["compas"], cfg.datos.paso_s, tol, minp, ms="regla")
     real = construir_reporte(est, dv * UNIDAD_DEV_MS, g["bpm"], g["compas"], cfg.datos.paso_s, tol, mask_inicio=m)
-    cmp = emparejar_avisos(
-        [(x.tipo, x.tecla, x.paso) for x in dicho], [(x.tipo, x.tecla, x.paso) for x in real], ev.tol_evento_pasos
-    )
-    g_ = cmp["global"]
+
+    def comparar(lista):
+        par = [(x.tipo, x.tecla, x.paso) for x in lista]
+        return emparejar_avisos(par, [(x.tipo, x.tecla, x.paso) for x in real], ev.tol_evento_pasos)["global"]
+
+    g_, g_regla = comparar(dicho), comparar(con_regla)
     aciertos = round(g_["recall"] * len(real))
 
     cifra = g.get("compas_txt")
@@ -72,13 +76,16 @@ def main():
 Generado por `python scripts/demo_reporte.py` (commit `{commit_actual()[0]}`). Tramo de valid de una
 **partitura real de iniciación** ({g.get("obra", g["id"])}, {g.get("licencia", "-")}; obra no vista en
 entrenamiento), tocada por un **estudiante simulado** (perfil niño) a {g["bpm"]:.0f} pulsos por minuto en
-{g.get("compas_txt", str(g["compas"]) + "/4")}. Modelo: híbrido A con avisos por nota escrita
-(`configs/recomendado.yaml`, 24 tramos de entrenamiento y {a.epocas} épocas; la red decide qué pasó con cada
-nota y la regla mide los ms en el inicio escrito).
+{g.get("compas_txt", str(g["compas"]) + "/4")}. Modelo: `configs/recomendado.yaml` (24 tramos de
+entrenamiento y {a.epocas} épocas) con avisos por nota escrita: la red decide qué pasó con cada nota, y los
+ms son el **promedio** de lo que mide la red y lo que mide la regla en el inicio escrito (E21).
 
 **Este ejercicio:** {len(dicho)} avisos del asistente y {len(real)} errores reales. Coinciden {aciertos}
 (precisión {g_["precision"]:.2f}, recall {g_["recall"]:.2f}, F1 {g_["f1"]:.2f}; mismo tipo, misma tecla y ±80 ms).
-Es un solo tramo: la cifra confiable es el F1 de avisos por nota promediado de E15 (0.622 ± 0.001).
+Con los ms de la regla sola (el híbrido de antes) habrían sido {len(con_regla)} avisos, con F1 {g_regla["f1"]:.2f}
+(precisión {g_regla["precision"]:.2f}, recall {g_regla["recall"]:.2f}). Es un solo tramo: las cifras confiables
+son las de E21, promediadas en 16 tramos y 3 semillas (partituras, 112 tramos: 0.656 con el promedio
+contra 0.649 con la regla).
 
 ## Lo que el asistente le dice al estudiante
 

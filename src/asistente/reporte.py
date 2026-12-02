@@ -1,7 +1,8 @@
 """Lo que el asistente le muestra al estudiante: tecla, compás, tiempo y tipo de error.
 
-Recomendado: `reporte_hibrido` + `texto_reporte` (E11-E13). `reportar_errores` es el reporte original
-del notebook (lee la desviación de la red en el inicio de cada tramo 'correcta').
+Recomendado: `reporte_hibrido` + `texto_reporte`: estado de la red y ms promediados de la red y la regla
+(E11-E14, E21). `reportar_errores` es el reporte original del notebook (lee la desviación de la red en el
+inicio de cada tramo 'correcta').
 
 El segundo del error se pasa a tiempo musical con el tempo: pulso = t * BPM / 60. Asume tempo fijo
 y que el estudiante toca de corrido (si salta o repite compases la correspondencia se desfasa).
@@ -15,7 +16,7 @@ import numpy as np
 
 from .constantes import CLASES, LA0, NOMBRES_NOTA, RAMAS, UNIDAD_DEV_MS
 from .linea_base import predecir_regla
-from .metricas import avisos, avisos_por_nota, inicios_partitura
+from .metricas import avisos, avisos_por_nota, combinar_ms, inicios_partitura
 
 
 def nombre_nota(k: int) -> str:
@@ -131,10 +132,21 @@ def reporte_hibrido(
     tol_ms: float = 50.0,
     min_pasos: int = 1,
     por_nota: bool = True,
+    dev_red=None,
+    ms: str = "promedio",
 ) -> list:
-    """estado: (T,88) predicho por la red (cualquier ancla). X: (T,264) entradas. Los ms los mide la regla.
+    """Reporte recomendado. estado: (T,88) predicho por la red. X: (T,264) entradas.
+
+    dev_red: (T,88) desviación de la red en unidades de 100 ms, leída en los inicios ESCRITOS (la salida
+    de una red con ancla en la partitura, o `entrenamiento.predictor_red_en_partitura`).
+    ms: de dónde salen los ms (`metricas.combinar_ms`). Por defecto "promedio" de la red y la regla, el
+    mejor en E21 (partituras: 0.656 de avisos contra 0.649 con los ms de la regla, y 49 ms contra 62).
+    Con ms="regla" no hace falta dev_red (el híbrido de E11-E14).
     Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
-    _, dev = predecir_regla(X, paso_s, ancla="partitura")
+    _, dev_regla = predecir_regla(X, paso_s, ancla="partitura")
+    if ms != "regla" and dev_red is None:
+        raise ValueError(f'ms="{ms}" necesita dev_red (los ms de la red); con solo la regla usar ms="regla"')
+    dev = combinar_ms(dev_red if dev_red is not None else dev_regla, dev_regla, ms, tol_ms)
     return construir_reporte(
         estado,
         dev * UNIDAD_DEV_MS,
