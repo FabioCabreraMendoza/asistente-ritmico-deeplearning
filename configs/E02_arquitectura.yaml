@@ -1,0 +1,16 @@
+experimento: E02_arquitectura
+pregunta: >
+  ¿Qué núcleo temporal conviene? ¿Cuánto se pierde con una GRU causal (unidireccional), que
+  permitiría avisos en vivo nota por nota?
+hipotesis: >
+  MLP (sin contexto) < GRU unidireccional < GRU bidireccional. La LSTM debería rendir parecido a la
+  GRU con más parámetros. Dos capas pueden ayudar poco con tan pocos datos.
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+semillas: [1, 2, 3]
+variantes:
+  mlp: {modelo.tipo: mlp}
+  gru_causal: {modelo.bidireccional: false}
+  gru_bi: {}
+  lstm_bi: {modelo.tipo: lstm}
+  gru_bi_2capas: {modelo.capas: 2}

@@ -1,0 +1,34 @@
+# Configuración recomendada tras E00-E18 (datos sintéticos, modo metrónomo). Partir de aquí en Colab.
+# Cada cambio respecto a base.yaml cita el experimento que lo justifica (docs/EXPERIMENTOS.md).
+nombre: recomendado
+semilla: 7
+datos:
+  fuente: partituras         # E15: partituras reales de iniciación (Mutopia); con ejercicios generados el F1
+  #                            en obras reales cae de 0.765 a 0.641. Requiere scripts/descargar_partituras.py
+  n_train: 112               # E17: todos los tramos de train (0.819 contra 0.764 con 24); ~37 min por corrida en CPU
+  perfil_train: mixto        # E05: mezclar datos parecidos a los niños recupera casi todo el cambio de dominio
+  perfil_eval: nino
+simulacion:
+  modo: desde_partitura      # D5: metrónomo y partitura con BPM y compás, como en clase
+aumentos:
+  desfase_av_ms: 120         # E06: robustez al desfase audio/video, sin costo; E10: obliga a usar el audio
+modelo:
+  tipo: gru                  # E02: GRU bidireccional > LSTM, MLP, GRU causal y 2 capas
+  bidireccional: true
+  oculto: 256                # E03: 256 > 128 > 64 con cualquier lr
+  entradas: [video, audio, partitura]   # E01: la partitura es imprescindible; E08: el pulso no aporta
+  salida_dev: regresion      # E11: los intervalos bajan los ms de la red pero cuestan F1; con el híbrido no hacen falta
+  ancla_dev: partitura       # E11/E12: en ejercicios con metrónomo (adulto y niño) sube el F1 y, en el híbrido,
+  #                            da los mejores avisos y ms (híbrido A; métricas valid_hibrido_*). Con notas reales
+  #                            de PianoVAM usar ancla_dev: tocado (híbrido B: F1 0.638 y avisos 0.512, contra
+  #                            0.593 y 0.476 del A). Para entrenar con interpretaciones reales, sumar MAESTRO
+  #                            (fuente: pianovam_midi+maestro_midi; E16: rinde igual que más PianoVAM;
+  #                            E18: con 48 grabaciones, 0.755 contra 0.705 con 12, y sigue subiendo).
+entrenamiento:
+  epocas: 80
+  lr: 1.0e-3                 # E03
+  pesos_clase: raiz          # E04: sin pesos la red colapsa; inversa/focal no mejoran
+  paciencia: 25              # E10: con 15 una semilla se detuvo en la época 33 (valid ruidoso)
+evaluacion:
+  min_pasos_aviso: 3
+  # E14: el reporte para el estudiante usa avisos por nota escrita (reporte_hibrido(..., por_nota=True))         # E00 (ejercicios lentos). OJO: con PianoVAM usar 1 (E09)

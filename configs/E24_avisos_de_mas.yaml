@@ -1,0 +1,22 @@
+experimento: E24_avisos_de_mas
+pregunta: >
+  Tras E21-E23, "de más" es el aviso más débil en PianoVAM (0.686). ¿Se mejora decidiendo los avisos "de más"
+  con el audio: exigiendo un golpe al inicio, exigiendo un golpe LIBRE (que no explique ninguna nota escrita,
+  según el emparejamiento uno a uno de E23) o usando el golpe solo cuando lo hay (emparejado)? Se reevalúan
+  las redes guardadas de E19 y E20, sin reentrenar, sobre lo mejor de E23.
+hipotesis: >
+  Diagnóstico (red de PianoVAM de 12 grabaciones): de 137 avisos "de más" perdidos, 72 los borraba el filtro
+  por distancia de E14 (una nota escrita de la misma tecla a <= 320 ms; en PianoVAM casi siempre hay una); y
+  de 44 avisos falsos, 40 no tenían golpe de audio (129 de 135 aciertos sí). Controles en CPU (1 semilla):
+  PianoVAM 0.775 -> 0.788 (exigir_golpe), 0.808 (golpe_libre), 0.794 (emparejado); partituras 0.645 ->
+  0.639, 0.640, 0.646. Se espera lo mismo con 3 semillas: golpe_libre gana en PianoVAM pero pierde en
+  partituras (notas de más sin golpe detectado), y emparejado es la única que no pierde en ninguno.
+modelos:
+  - E19_red_sola_partituras/partituras_112
+  - E20_red_sola_pianovam/pv_maestro_96_partitura
+  - E20_red_sola_pianovam/pv_maestro_192_partitura
+estrategias:
+  e23: {modo: promedio, reubicar: amplia, emparejar: perdedoras}  # lo mejor de E23 (filtro de E14)
+  exigir_golpe: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: exigir_golpe}
+  golpe_libre: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: golpe_libre}
+  emparejado: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}

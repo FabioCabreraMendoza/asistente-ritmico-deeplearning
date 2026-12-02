@@ -1,0 +1,28 @@
+experimento: E19_red_sola_partituras
+pregunta: >
+  En E17, con 112 tramos, la red mide los ms mejor que la regla (49 contra 62 ms). Si el estudiante viera
+  los ms de la red en lugar de los de la regla, ¿mejoran los avisos por nota escrita? Es decir: ¿la red sola
+  ya supera al híbrido A en partituras reales?
+hipotesis: >
+  Sí, un poco: el estado es el mismo en los dos (la misma red) y solo cambia quién mide los ms. Con 13 ms
+  menos de error, deberían salir mejor los avisos de "tarde" y "temprano" (sobre todo los de 50 a 100 ms,
+  los que más se escapan), y casi igual los de omitida y agregada. Si la ganancia es menor que la variación
+  entre semillas, conviene seguir con el híbrido, que es más fácil de explicar.
+  Columnas: valid_red_nota_* (red sola) contra valid_hibrido_nota_* (híbrido A), mismas etiquetas.
+base: base.yaml
+comunes:  # los mismos que E17_escala_partituras
+  datos.fuente: partituras
+  datos.n_valid: 16
+  datos.n_test: 21
+  datos.perfil_train: mixto
+  datos.perfil_eval: nino
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  modelo.ancla_dev: partitura
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla, datos.n_train: 24}
+  partituras_112: {datos.n_train: 112}

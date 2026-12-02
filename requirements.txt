@@ -1,0 +1,10 @@
+# Versiones de referencia. En Colab, torch ya viene instalado: no lo reinstales.
+# Fijar con == cuando el modo pianovam esté verificado (pendiente; anotar la versión de Colab usada).
+numpy>=1.26
+pyyaml>=6.0
+torch>=2.2
+piano_transcription_inference==0.0.6
+pretty_midi>=0.2.10
+librosa>=0.10
+opencv-python-headless>=4.9
+huggingface_hub>=0.24

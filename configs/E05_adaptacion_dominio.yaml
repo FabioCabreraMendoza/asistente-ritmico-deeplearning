@@ -1,0 +1,19 @@
+experimento: E05_adaptacion_dominio
+pregunta: >
+  PianoVAM es de adultos y la aplicación es para niños. Si se entrena con 'adulto' y se evalúa con
+  'nino' (perfil simulado: más lento, menos regular, toca más suave, tapa más el teclado),
+  ¿cuánto cae? ¿Lo compensan los aumentos de datos o mezclar perfiles?
+hipotesis: >
+  Cae, sobre todo por el audio más débil y las oclusiones. Los aumentos (ruido, ganancia, apagar
+  ramas) recuperan parte; entrenar con 'mixto' recupera más; 'nino'->'nino' es el techo.
+  OJO: el perfil 'nino' es una suposición, no una medición. Sirve para comparar métodos, no
+  para prometer resultados con niños reales.
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3, datos.perfil_eval: nino}
+semillas: [1, 2, 3]
+variantes:
+  adulto_a_nino: {}
+  adulto_aumentos_a_nino: {aumentos.ruido: 0.05, aumentos.escala_ganancia: 0.4, aumentos.apagar_rama_p: 0.2}
+  mixto_a_nino: {datos.perfil_train: mixto}
+  nino_a_nino_techo: {datos.perfil_train: nino}
+  regla_a_nino: {modelo.tipo: regla}

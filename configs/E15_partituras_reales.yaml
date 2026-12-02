@@ -1,0 +1,31 @@
+experimento: E15_partituras_reales
+pregunta: >
+  Hasta E14 los ejercicios eran melodías generadas al azar. Con partituras REALES de iniciación (Mutopia:
+  Burgmüller, Czerny, Schumann Op. 68, Anna Magdalena, sonatinas; separadas por obra), ¿cuánto rinde un
+  modelo entrenado con las generadas? ¿Conviene entrenar con partituras reales, o mezclar?
+hipotesis: >
+  Las partituras reales son más difíciles que las generadas (dos manos, acordes, rangos amplios, 6/8 y
+  3/8, notas más cortas), así que un modelo entrenado con generadas debería caer al evaluarse con reales
+  (cambio de dominio, como en E05). Entrenar con partituras reales debería recuperar la caída; mezclar
+  debería quedar cerca de eso. Se evalúa siempre con partituras reales de obras no vistas, perfil niño e
+  híbrido A (estado de la red + ms de la regla).
+base: base.yaml
+comunes:
+  datos.fuente_eval: partituras
+  datos.n_train: 24
+  datos.n_valid: 16
+  datos.n_test: 21
+  datos.perfil_train: mixto
+  datos.perfil_eval: nino
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  modelo.ancla_dev: partitura
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla}
+  entrena_generadas: {datos.fuente: sintetica}
+  entrena_partituras: {datos.fuente: partituras}
+  entrena_mixta: {datos.fuente: mixta}

@@ -1,0 +1,16 @@
+experimento: E06_sincronizacion
+pregunta: >
+  Si audio y video quedan desfasados (pendiente 4: aún no se mide el desfase real), ¿cuánto se
+  degrada el modelo? ¿Entrenar con desfases aleatorios lo hace robusto?
+hipotesis: >
+  Un desfase fijo de 80 ms (2 pasos) en evaluación degrada sobre todo la desviación en ms y los
+  bordes de las notas. El aumento con desfases aleatorios de hasta 120 ms debería reducir la caída.
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+semillas: [1, 2, 3]
+variantes:
+  sincronizado: {}
+  desfase80_sin_aumento: {datos.desfase_av_ms_eval: 80}
+  desfase80_con_aumento: {datos.desfase_av_ms_eval: 80, aumentos.desfase_av_ms: 120}
+  sincronizado_con_aumento: {aumentos.desfase_av_ms: 120}
+  regla_desfase80: {modelo.tipo: regla, datos.desfase_av_ms_eval: 80}
