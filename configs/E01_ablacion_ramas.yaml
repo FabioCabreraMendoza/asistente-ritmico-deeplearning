@@ -1,0 +1,19 @@
+experimento: E01_ablacion_ramas
+pregunta: >
+  ¿Qué aporta cada entrada? En particular, ¿hace falta la partitura en la entrada
+  (requisito del profesor) o bastan video y audio?
+hipotesis: >
+  Sin partitura la red no puede saber qué es omitida o agregada (F1 de esas clases ~0): confirma
+  que la entrada debe incluir lo que debería tocarse. Solo partitura es la línea base mínima de
+  la sección 12.4. El audio debería importar sobre todo para la desviación en ms (resolución 10 ms)
+  y el video para el estado de la tecla.
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}  # provisional: según E00
+semillas: [1, 2, 3]
+variantes:
+  completo: {}
+  solo_partitura: {modelo.entradas: [partitura]}
+  partitura_video: {modelo.entradas: [video, partitura]}
+  partitura_audio: {modelo.entradas: [audio, partitura]}
+  sin_partitura: {modelo.entradas: [video, audio]}
+  regla: {modelo.tipo: regla}

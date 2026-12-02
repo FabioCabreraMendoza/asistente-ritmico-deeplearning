@@ -1,0 +1,9 @@
+# E23_notas_repetidas
+
+Generado por `python -m asistente.resumen`. Media ± desviación estándar entre semillas, conjunto valid.
+
+| variante | semillas | F1 macro | Avisos promedio_amplia | Avisos perdedoras | Avisos conflictos | Precisión promedio_amplia | Precisión perdedoras | Precisión conflictos | Recall promedio_amplia | Recall perdedoras | Recall conflictos | No tocada promedio_amplia | No tocada perdedoras | No tocada conflictos | Tarde promedio_amplia | Tarde perdedoras | Tarde conflictos | Antes promedio_amplia | Antes perdedoras | Antes conflictos | ms promedio_amplia | ms perdedoras | ms conflictos | parámetros | commit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| partituras_112 | 3 | 0.817 ± 0.001 | 0.680 ± 0.006 | 0.684 ± 0.006 | 0.684 ± 0.006 | 0.74 ± 0.01 | 0.74 ± 0.01 | 0.74 ± 0.01 | 0.63 ± 0.01 | 0.63 ± 0.01 | 0.63 ± 0.01 | 0.694 ± 0.015 | 0.703 ± 0.015 | 0.703 ± 0.015 | 0.616 ± 0.010 | 0.617 ± 0.010 | 0.616 ± 0.010 | 0.634 ± 0.007 | 0.638 ± 0.007 | 0.639 ± 0.007 | 48.1 ± 0.5 | 49.2 ± 0.4 | 49.1 ± 0.4 |  | b995e67 |
+| pv_maestro_96_partitura | 3 | 0.769 ± 0.008 | 0.811 ± 0.008 | 0.839 ± 0.008 | 0.838 ± 0.008 | 0.87 ± 0.01 | 0.91 ± 0.01 | 0.91 ± 0.01 | 0.76 ± 0.01 | 0.78 ± 0.01 | 0.78 ± 0.01 | 0.933 ± 0.007 | 0.956 ± 0.008 | 0.956 ± 0.008 | 0.796 ± 0.002 | 0.850 ± 0.003 | 0.850 ± 0.003 | 0.819 ± 0.007 | 0.857 ± 0.007 | 0.853 ± 0.008 | 60.9 ± 1.4 | 58.7 ± 1.3 | 58.5 ± 1.2 |  | b995e67 |
+| pv_maestro_192_partitura | 3 | 0.783 ± 0.007 | 0.816 ± 0.006 | 0.844 ± 0.005 | 0.843 ± 0.005 | 0.87 ± 0.01 | 0.91 ± 0.01 | 0.90 ± 0.01 | 0.77 ± 0.01 | 0.79 ± 0.01 | 0.79 ± 0.01 | 0.939 ± 0.002 | 0.962 ± 0.002 | 0.962 ± 0.002 | 0.798 ± 0.007 | 0.853 ± 0.005 | 0.853 ± 0.005 | 0.831 ± 0.002 | 0.866 ± 0.002 | 0.864 ± 0.002 | 57.6 ± 0.6 | 55.7 ± 1.0 | 55.8 ± 0.7 |  | b995e67 |

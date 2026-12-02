@@ -1,0 +1,16 @@
+experimento: E04_perdida
+pregunta: ¿Cómo tratar el desbalance de clases y cuánto pesar la desviación en la pérdida?
+hipotesis: >
+  Sin pesos la red tiende a 'sin nota'/'correcta' y baja el recall de omitida/agregada. Pesos
+  inversos suben el recall pero pueden bajar la precisión. La pérdida focal es una alternativa.
+  Un lam_dev mayor debería bajar el error en ms a costa de un poco de F1.
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+semillas: [1, 2, 3]
+variantes:
+  pesos_raiz: {}
+  pesos_ninguno: {entrenamiento.pesos_clase: ninguno}
+  pesos_inversa: {entrenamiento.pesos_clase: inversa}
+  focal_g2: {entrenamiento.gamma_focal: 2.0}
+  lam_dev_3: {entrenamiento.lam_dev: 3.0}
+  lam_dev_0.3: {entrenamiento.lam_dev: 0.3}

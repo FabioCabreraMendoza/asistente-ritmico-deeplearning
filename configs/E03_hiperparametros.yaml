@@ -1,0 +1,11 @@
+experimento: E03_hiperparametros
+pregunta: ¿Qué combinación de tasa de aprendizaje y tamaño oculto funciona mejor?
+hipotesis: >
+  lr 1e-3 (la del notebook) es razonable para Adam; 3e-3 puede ser inestable y 3e-4 lenta con 40
+  épocas. Más unidades ayudan hasta que aparece sobreajuste (pocas grabaciones).
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+semillas: [1, 2]
+rejilla:
+  entrenamiento.lr: [3.0e-4, 1.0e-3, 3.0e-3]
+  modelo.oculto: [64, 128, 256]

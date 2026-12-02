@@ -1,0 +1,16 @@
+experimento: E07_cantidad_datos
+pregunta: >
+  ¿Cuántas grabaciones hacen falta? (decide cuántas de PianoVAM procesar en Colab) ¿Y cuánto
+  engaña el detector 'simple' del notebook frente al calibrado?
+hipotesis: >
+  La curva de aprendizaje sube y se aplana; si con 24 aún sube, hay que procesar más grabaciones
+  reales. Con el detector 'simple' cualquier método se ve casi perfecto (resultado engañoso).
+base: base.yaml
+comunes: {entrenamiento.epocas: 40, evaluacion.min_pasos_aviso: 3}
+semillas: [1, 2, 3]
+variantes:
+  n3: {datos.n_train: 3}
+  n6: {datos.n_train: 6}
+  n12: {}
+  n24: {datos.n_train: 24}
+  n12_detector_simple: {datos.detector: simple}

@@ -1,0 +1,26 @@
+experimento: E21_avisos_red
+pregunta: >
+  En E19 (partituras), la red mide mejor que la regla los ms de las notas desviadas (49 contra 62 ms), pero
+  da más avisos falsos (precisión 0.67 contra 0.73) y pierde con el híbrido A (0.638 contra 0.649). Con la
+  MISMA red ya entrenada, ¿hay una forma de decidir los avisos que conserve los buenos ms de la red y evite
+  los avisos falsos? ¿Y en PianoVAM (E20), donde la red sola ya ganaba?
+hipotesis: >
+  "confirmada" (aviso de tiempo solo si el audio, vía la regla, también ve la desviación hacia el mismo lado;
+  los ms los da la red) gana en partituras: corta los avisos falsos de la red en notas tocadas a tiempo
+  (sube la precisión) y conserva sus ms. Puede perder algo de recall en notas que la regla no encuentra. El
+  promedio debería quedar entre la red y la regla. Subir el umbral de la red (75 o 100 ms) sube la precisión
+  pero baja el recall: las desviaciones de 50 a 75 ms son justo las que más se escapan (E17). En PianoVAM, con
+  notas densas, la confirmación puede costar más recall porque la regla se confunde más.
+  Ojo: se elige la estrategia en valid y se reporta en valid (sesgo leve con 6 opciones); test, al cierre
+  del hito.
+modelos:  # carpetas dentro de la carpeta de resultados (las de Colab, guardadas con --guardar-modelo)
+  - E19_red_sola_partituras/partituras_112
+  - E20_red_sola_pianovam/pv_maestro_96_partitura
+  - E20_red_sola_pianovam/pv_maestro_192_partitura
+estrategias:
+  regla: {modo: regla}            # el híbrido (A, porque estas redes tienen ancla en la partitura)
+  red: {modo: red}                # la red sola
+  confirmada: {modo: confirmada}  # ms de la red, aviso solo si la regla coincide
+  promedio: {modo: promedio}
+  umbral_75: {modo: umbral, umbral_ms: 75}
+  umbral_100: {modo: umbral, umbral_ms: 100}

@@ -1,0 +1,36 @@
+experimento: E20_red_sola_pianovam
+pregunta: >
+  En E18, con 96 grabaciones de PianoVAM + MAESTRO, la red (ancla tocada) parecía empatar con la regla en
+  los ms (67 contra 66). Pero esos 67 ms se leen en el inicio tocado REAL, que en uso nadie le da a la red;
+  la regla, en cambio, encuentra el inicio sola. Medidas igual (avisos por nota, etiquetas en el inicio
+  escrito, cada una ubicando sus propios ms), ¿alguna red sola alcanza al híbrido B? ¿Y con 192 grabaciones?
+hipotesis: >
+  Control de 12 grabaciones en CPU: la red con ancla tocada, obligada a ubicar el inicio con su propio
+  estado, se hunde (avisos 0.47 contra 0.64 del híbrido; 152 ms). Así que la red sola justa es la de ancla
+  en la partitura, que pone los ms en el inicio escrito (lo ve en la entrada). En E13 (6 grabaciones) esa
+  red era peor e inestable (137 ms); con 96 y 192 debería mejorar mucho (en partituras, E17, con datos
+  suficientes ya mide mejor que la regla), pero probablemente sin pasar al híbrido B, porque en PianoVAM
+  las notas son cortas y densas. pv_maestro_96 repite la configuración de E18 (misma huella): es el control
+  (F1 macro ~0.780). 192 usa todo PianoVAM train + ext-train (81, con 8 principiantes) y completa con
+  MAESTRO (111).
+  Columnas: valid_red_nota_* (red sola) contra valid_hibrido_nota_* (híbrido), mismas etiquetas.
+base: base.yaml
+comunes:  # los mismos que E18_escala_maestro
+  datos.fuente: pianovam_midi+maestro_midi
+  datos.fuente_eval: pianovam_midi
+  simulacion.modo: desde_tocado
+  datos.n_valid: 2
+  datos.n_test: 2
+  datos.max_dur_s: 180
+  evaluacion.min_pasos_aviso: 1
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:  # en este orden: primero las de 96 (unos 80 min en una T4), luego las de 192 (unas 2 h 40 min)
+  regla: {modelo.tipo: regla, modelo.ancla_dev: partitura, datos.n_train: 12}
+  pv_maestro_96: {datos.n_train: 96}  # ancla tocada: híbrido B (control de E18)
+  pv_maestro_96_partitura: {datos.n_train: 96, modelo.ancla_dev: partitura}  # red sola justa
+  pv_maestro_192: {datos.n_train: 192, datos.usar_ext_train: true}
+  pv_maestro_192_partitura: {datos.n_train: 192, datos.usar_ext_train: true, modelo.ancla_dev: partitura}

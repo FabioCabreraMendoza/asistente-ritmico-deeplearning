@@ -1,0 +1,23 @@
+experimento: E10_modelo_recomendado
+pregunta: >
+  Juntando lo aprendido en E01-E06 (oculto 256 y lr 1e-3 de E03, más épocas porque la mejor época
+  estaba al final, aumento de desfase de E06, entrenamiento mixto de E05), ¿cuánto supera la GRU a
+  la regla, en adulto y en niño?
+hipotesis: >
+  Con 80 épocas (parada temprana con paciencia 15) la GRU de 256 unidades supera a la regla en F1
+  macro y en avisos con margen claro. En niño, entrenando mixto, la ventaja se mantiene. La
+  desviación en ms probablemente sigue por encima de la regla (E04 mostró que no depende del peso
+  de la pérdida).
+base: base.yaml
+comunes:
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 15
+  modelo.oculto: 256
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  regla_adulto: {modelo.tipo: regla}
+  gru256_adulto: {}
+  regla_nino: {modelo.tipo: regla, datos.perfil_eval: nino}
+  gru256_mixto_a_nino: {datos.perfil_train: mixto, datos.perfil_eval: nino}

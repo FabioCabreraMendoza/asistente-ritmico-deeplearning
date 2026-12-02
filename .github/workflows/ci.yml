@@ -1,0 +1,31 @@
+# Integración continua: estilo + pruebas en CPU, sin datos ni GPU. No entrena nada.
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Instalar dependencias (torch solo CPU)
+        run: |
+          pip install -r requirements-ci.txt
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e . --no-deps
+      - name: Estilo (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Notebooks sin salidas
+        run: |
+          shopt -s nullglob globstar
+          nbs=(**/*.ipynb)
+          if [ ${#nbs[@]} -gt 0 ]; then nbstripout --verify "${nbs[@]}"; fi
+      - name: Pruebas (pytest)
+        run: pytest -q

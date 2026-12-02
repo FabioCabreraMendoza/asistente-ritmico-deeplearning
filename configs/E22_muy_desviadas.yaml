@@ -1,0 +1,22 @@
+experimento: E22_muy_desviadas
+pregunta: >
+  En la demo del reporte (E21), notas tocadas 270 ms o más fuera de lugar salen como "no se tocó": casi no se
+  solapan con su tramo escrito. Si la regla encuentra un pico de audio de esa tecla cerca del inicio escrito
+  (y, en la variante estricta, la red ve una nota "de más" de esa tecla al lado), ¿conviene avisarla como
+  "tarde"/"temprano" con los ms de la regla? Se reevalúan las redes guardadas de E19 y E20, sin reentrenar.
+hipotesis: >
+  Diagnóstico en valid de partituras con una red de 24 tramos: de las notas que la red marca "no se tocó",
+  la condición estricta solo se cumplió en notas realmente desviadas (15 de 15, ninguna omitida real) y la
+  amplia rescata 28 desviadas pero convierte 6 omitidas reales. En la misma red, avisos 0.620 -> 0.632
+  (estricta) -> 0.643 (amplia), y también sube el F1 de "no se tocó" (0.606 -> 0.643) porque se quitan
+  avisos falsos. Ojo: la regla se diseñó mirando ese mismo valid; aquí se prueba con otras redes (112
+  tramos) y otro dominio. En partituras ambas ganan; en PianoVAM (notas densas, picos de notas vecinas)
+  la amplia puede convertir omitidas reales y quedar peor que la estricta.
+modelos:
+  - E19_red_sola_partituras/partituras_112
+  - E20_red_sola_pianovam/pv_maestro_96_partitura
+  - E20_red_sola_pianovam/pv_maestro_192_partitura
+estrategias:
+  promedio: {modo: promedio}  # E21, sin reubicar
+  promedio_estricta: {modo: promedio, reubicar: estricta}
+  promedio_amplia: {modo: promedio, reubicar: amplia}
