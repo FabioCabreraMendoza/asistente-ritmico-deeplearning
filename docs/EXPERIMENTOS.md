@@ -1191,7 +1191,41 @@ de los dos dominios, y es la que usa el reporte por defecto mientras E24 decide.
 **Hipótesis para E24 (3 semillas, redes de Colab):** lo mismo que en los controles. `golpe_libre` gana en
 PianoVAM pero pierde en partituras; `emparejado` mejora PianoVAM sin perder en partituras.
 
-**Resultados:** pendientes (Colab, sin GPU).
+**Resultados (2/12, Colab en CPU, redes de E19 y E20, 3 semillas).** Tabla completa:
+[`resultados/E24_avisos_de_mas.md`](resultados/E24_avisos_de_mas.md). Se confirma la hipótesis.
+
+| F1 de avisos por nota ("de más") | Partituras (112 tramos) | PianoVAM, 96 grabaciones | PianoVAM, 192 grabaciones |
+|---|---|---|---|
+| E23 (filtro de E14) | 0.684 (0.805) | 0.839 (0.686) | 0.844 (0.688) |
+| exigir_golpe | 0.675 (0.793) | 0.848 (0.713) | 0.854 (0.719) |
+| golpe_libre | 0.677 (0.803) | **0.870 (0.813)** | **0.877 (0.823)** |
+| **emparejado** | **0.685 (0.812)** | 0.861 (0.785) | 0.866 (0.790) |
+
+1. **`emparejado` mejora en las 9 combinaciones:** +0.002 en partituras (las 3 semillas a favor) y +0.019
+   a +0.026 en PianoVAM. En PianoVAM, "de más" pasa de 0.686 a 0.785.
+2. **`golpe_libre` es la mejor en PianoVAM** (+0.027 a +0.040; "de más" 0.686 → 0.813), **pero pierde en
+   partituras en las 3 semillas** (−0.002 a −0.009): exigir un golpe libre borra notas de más reales que el
+   audio no detecta.
+3. **`exigir_golpe` es la más precisa** (PianoVAM: 0.93), pero pierde recall en los dos dominios: no conviene.
+4. **Por qué la diferencia entre dominios (explicación, no verificada):** en PianoVAM las notas son densas y
+   casi toda nota de más tiene una nota escrita de la misma tecla cerca, así que el filtro por distancia de
+   E14 hacía mucho daño y el audio lo corrige. En los ejercicios lentos ese filtro casi no estorbaba, y
+   exigir el golpe solo quita notas de más reales.
+
+**Decisión.** El reporte usa **`emparejado`** por defecto: es la única que mejora en los dos dominios, y el
+destino del proyecto son los ejercicios con metrónomo. Para interpretaciones densas tipo PianoVAM conviene
+`golpe_libre` (`reporte_hibrido(..., agregadas="golpe_libre")`).
+
+**Lo ganado sin reentrenar (E21 a E24), mismas redes, avisos por nota:**
+
+| | Híbrido de E11-E14 | E21 promedio | E22 reubicar | E23 emparejar | **E24 "de más"** |
+|---|---|---|---|---|---|
+| Partituras (112 tramos) | 0.649 | 0.656 | 0.680 | 0.684 | **0.685** (emparejado) |
+| PianoVAM, 96 grabaciones | 0.731 | 0.741 | 0.811 | 0.839 | **0.861** (emparejado) / 0.870 (golpe libre) |
+| PianoVAM, 192 grabaciones | 0.738 | 0.752 | 0.816 | 0.844 | **0.866** (emparejado) / 0.877 (golpe libre) |
+
+Todo se eligió mirando valid (4 pasos con pocas opciones cada uno): falta confirmarlo en test al cierre del
+hito.
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1227,6 +1261,10 @@ PianoVAM pero pierde en partituras; `emparejado` mejora PianoVAM sin perder en p
   -5. (E23) Un golpe de audio explica una sola nota: emparejar uno a uno las notas repetidas de la misma
      tecla quita los ms prestados. Con E21 a E23, sin reentrenar, los avisos pasan de 0.649 a 0.684 en
      partituras y de 0.731 a 0.839 en PianoVAM (96 grabaciones), sobre todo por más precisión.
+  -6. (E24) Que el audio decida los avisos "de más": un filtro pensado para ejercicios lentos borraba notas de
+     más reales en PianoVAM. Con el golpe de audio emparejado, "de más" sube de 0.686 a 0.785 en PianoVAM sin
+     perder en partituras. Sin reentrenar, E21 a E24: 0.649 → 0.685 en partituras y 0.731 → 0.861 en
+     PianoVAM.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -1263,7 +1301,7 @@ PianoVAM pero pierde en partituras; `emparejado` mejora PianoVAM sin perder en p
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
    Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
    tocó"~~ (**hecho en E22**, gana la variante amplia) y ~~emparejar mejor las notas repetidas~~ (**hecho
-   en E23**). El aviso más débil en PianoVAM es ahora "de más" (0.686): listo como E24.
+   en E23**). ~~El aviso "de más" en PianoVAM~~ (**hecho en E24**: 0.686 → 0.785).
 
 
 ## Estado de los experimentos
@@ -1294,7 +1332,7 @@ PianoVAM pero pierde en partituras; `emparejado` mejora PianoVAM sin perder en p
 | E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
 | E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
 | E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
-| E24 | Avisos "de más" con respaldo del audio (reevaluación) | **controles hechos; por correr en Colab** |
+| E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
 
 ## Limitaciones (para el informe)
 

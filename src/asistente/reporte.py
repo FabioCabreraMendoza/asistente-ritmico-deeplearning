@@ -167,13 +167,13 @@ def reporte_hibrido(
     semillas (partituras 0.656 -> 0.680; PianoVAM 0.741 -> 0.811 con 96 grabaciones); "no" deja el reporte
     como antes.
     emparejar: "perdedoras" o "conflictos" para que un golpe de audio explique una sola nota escrita de su
-    tecla (notas repetidas, `metricas.regla_emparejada`, E23). Por defecto "perdedoras": en los controles de
-    CPU subió los avisos en partituras (0.643 -> 0.645) y sobre todo en PianoVAM (0.746 -> 0.775); falta
-    confirmarlo con 3 semillas en E23. "no" deja el reporte como antes.
+    tecla (notas repetidas, `metricas.regla_emparejada`, E23). Por defecto "perdedoras": mejora en las 9
+    combinaciones de E23 (partituras 0.680 -> 0.684; PianoVAM 0.811 -> 0.839). "no" deja el reporte como antes.
     agregadas: cómo se decide un aviso "de más" (`metricas.filtrar_agregadas`, E24). Por defecto "emparejado":
     si hay golpe de audio, decide el emparejamiento (libre = nota de más; emparejado = una nota escrita
-    corrida); sin golpe, el filtro por distancia de E14. "golpe_libre" exige además un golpe libre (mejor en
-    PianoVAM, algo peor en partituras); "radio" deja el filtro de E14.
+    corrida); sin golpe, el filtro por distancia de E14. Mejora en los dos dominios (PianoVAM 0.839 -> 0.861).
+    "golpe_libre" exige además un golpe libre: mejor en PianoVAM (0.870), peor en partituras (0.684 -> 0.677);
+    "radio" deja el filtro de E14.
     Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
     _, dev_regla = predecir_regla(X, paso_s, ancla="partitura")
     S = X[:, RAMAS["partitura"]]
