@@ -16,7 +16,9 @@ import numpy as np
 
 from .constantes import CLASES, LA0, NOMBRES_NOTA, RAMAS, UNIDAD_DEV_MS
 from .linea_base import predecir_regla
-from .metricas import avisos, avisos_por_nota, combinar_ms, inicios_partitura
+from .metricas import avisos, avisos_por_nota, combinar_ms, inicios_partitura, reubicar_omitidas
+
+MUY_DESVIADA_MS = 200  # en el texto, a partir de aquí se marca "(muy desviada)"
 
 
 def nombre_nota(k: int) -> str:
@@ -81,6 +83,8 @@ class Aviso:
             que = "se tocó pero no está en la partitura"
         else:
             que = f"{abs(self.ms):.0f} ms {'tarde' if self.tipo == 'tarde' else 'antes de tiempo'}"
+            if abs(self.ms) >= MUY_DESVIADA_MS:
+                que += " (muy desviada)"
         return f"tiempo {_tiempo(self.tiempo)} · {self.nota}: {que}"
 
 
@@ -134,6 +138,7 @@ def reporte_hibrido(
     por_nota: bool = True,
     dev_red=None,
     ms: str = "promedio",
+    reubicar: str = "estricta",
 ) -> list:
     """Reporte recomendado. estado: (T,88) predicho por la red. X: (T,264) entradas.
 
@@ -142,11 +147,15 @@ def reporte_hibrido(
     ms: de dónde salen los ms (`metricas.combinar_ms`). Por defecto "promedio" de la red y la regla, el
     mejor en E21 (partituras: 0.656 de avisos contra 0.649 con los ms de la regla, y 49 ms contra 62).
     Con ms="regla" no hace falta dev_red (el híbrido de E11-E14).
+    reubicar: "estricta" o "amplia" para avisar una nota muy desviada como "tarde"/"temprano" en vez de "no se
+    tocó" (`metricas.reubicar_omitidas`, E22). Por defecto "estricta" (en el diagnóstico solo cambió notas
+    realmente desviadas); "no" deja el reporte como antes.
     Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
     _, dev_regla = predecir_regla(X, paso_s, ancla="partitura")
     if ms != "regla" and dev_red is None:
         raise ValueError(f'ms="{ms}" necesita dev_red (los ms de la red); con solo la regla usar ms="regla"')
     dev = combinar_ms(dev_red if dev_red is not None else dev_regla, dev_regla, ms, tol_ms)
+    estado, dev = reubicar_omitidas(estado, dev, dev_regla, X[:, RAMAS["partitura"]], reubicar)
     return construir_reporte(
         estado,
         dev * UNIDAD_DEV_MS,

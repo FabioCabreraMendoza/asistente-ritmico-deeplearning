@@ -24,6 +24,7 @@ from .metricas import (
     f1_por_clase,
     mae_ms,
     reanclar_en_partitura,
+    reubicar_omitidas,
 )
 from .modelo import AsistenteRitmo
 
@@ -200,8 +201,9 @@ def predictor_red_en_partitura(predictor, cfg: Config):
     return f
 
 
-def predictor_combinado(predictor, cfg: Config, modo: str, umbral_ms: float = 0.0):
-    """Estado de la red + ms combinados de la red y la regla según `modo` (ver `combinar_ms`)."""
+def predictor_combinado(predictor, cfg: Config, modo: str, umbral_ms: float = 0.0, reubicar: str = "no"):
+    """Estado de la red + ms combinados de la red y la regla según `modo` (ver `combinar_ms`). `reubicar`:
+    notas muy desviadas en vez de "no se tocó" (`metricas.reubicar_omitidas`, E22)."""
     from dataclasses import replace
 
     cfg_p = replace(cfg, modelo=replace(cfg.modelo, ancla_dev="partitura"))  # la regla mide en el inicio escrito
@@ -210,7 +212,8 @@ def predictor_combinado(predictor, cfg: Config, modo: str, umbral_ms: float = 0.
     def f(X, apagar=()):
         estado, dev_red = red(X, apagar)
         _, dev_regla = regla(X, apagar)
-        return estado, combinar_ms(dev_red, dev_regla, modo, cfg.evaluacion.tol_ms, umbral_ms)
+        dev = combinar_ms(dev_red, dev_regla, modo, cfg.evaluacion.tol_ms, umbral_ms)
+        return reubicar_omitidas(estado, dev, dev_regla, X[:, RAMAS["partitura"]], reubicar)
 
     return f
 

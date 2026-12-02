@@ -40,16 +40,33 @@ COLUMNAS_RED_HIBRIDO = [
     ("valid_red_nota_mae_desv_ms", "ms red (desviadas)", 1),
     ("valid_hibrido_nota_mae_desv_ms", "ms híbrido = regla (desviadas)", 1),
 ]
+
+
 # E21: estrategias para decidir los ms y los avisos con la misma red (asistente.reevaluar).
+def columnas_estrategias(nombres, extra=()) -> list:
+    return (
+        [("valid_f1_macro", "F1 macro", 3)]
+        + [(f"valid_{e}_f1_avisos", f"Avisos {e}", 3) for e in nombres]
+        + [(f"valid_{e}_prec_avisos", f"Precisión {e}", 2) for e in nombres]
+        + [(f"valid_{e}_rec_avisos", f"Recall {e}", 2) for e in nombres]
+        + [(f"valid_{e}_{k}", f"{t} {e}", 3) for k, t in extra for e in nombres]
+        + [(f"valid_{e}_mae_desv_ms", f"ms {e}", 1) for e in nombres]
+    )
+
+
 ESTRATEGIAS = ("regla", "red", "confirmada", "promedio", "umbral_75", "umbral_100")
-COLUMNAS_ESTRATEGIAS = (
-    [("valid_f1_macro", "F1 macro", 3)]
-    + [(f"valid_{e}_f1_avisos", f"Avisos {e}", 3) for e in ESTRATEGIAS]
-    + [(f"valid_{e}_prec_avisos", f"Precisión {e}", 2) for e in ESTRATEGIAS]
-    + [(f"valid_{e}_rec_avisos", f"Recall {e}", 2) for e in ESTRATEGIAS]
-    + [(f"valid_{e}_mae_desv_ms", f"ms {e}", 1) for e in ESTRATEGIAS]
+COLUMNAS_ESTRATEGIAS = columnas_estrategias(ESTRATEGIAS)
+# E22: nota muy desviada en vez de "no se tocó" (metricas.reubicar_omitidas)
+REUBICAR = ("promedio", "promedio_estricta", "promedio_amplia")
+COLUMNAS_REUBICAR = columnas_estrategias(
+    REUBICAR, extra=[("f1_aviso_omitida", "No tocada"), ("f1_aviso_tarde", "Tarde"), ("f1_aviso_temprano", "Antes")]
 )
-TABLAS = {"general": COLUMNAS, "red_vs_hibrido": COLUMNAS_RED_HIBRIDO, "estrategias": COLUMNAS_ESTRATEGIAS}
+TABLAS = {
+    "general": COLUMNAS,
+    "red_vs_hibrido": COLUMNAS_RED_HIBRIDO,
+    "estrategias": COLUMNAS_ESTRATEGIAS,
+    "reubicar": COLUMNAS_REUBICAR,
+}
 
 
 def tabla(filas: list, columnas=COLUMNAS) -> str:

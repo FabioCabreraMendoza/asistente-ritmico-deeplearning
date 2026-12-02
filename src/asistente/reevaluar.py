@@ -12,6 +12,7 @@ Formato del YAML:
   pregunta / hipotesis: ...
   modelos: [E19_red_sola_partituras/partituras_112, ...]   # carpetas dentro de --resultados (todas sus semillas)
   estrategias: {regla: {modo: regla}, umbral_75: {modo: umbral, umbral_ms: 75}, ...}
+               # opcional en cada una: reubicar: estricta | amplia (notas muy desviadas, E22)
 """
 
 from __future__ import annotations
@@ -65,7 +66,8 @@ def reevaluar_carpeta(carpeta: str, estrategias: dict, cambios: dict | None = No
     cfg_p, datos = valid_en_partitura(cfg)
     fila = {"f1_macro": evaluar(pred, datos, cfg_p)["f1_macro"]}
     for nombre, e in estrategias.items():
-        r = evaluar(predictor_combinado(pred, cfg, e["modo"], e.get("umbral_ms", 0.0)), datos, cfg_p, por_nota=True)
+        pc = predictor_combinado(pred, cfg, e["modo"], e.get("umbral_ms", 0.0), e.get("reubicar", "no"))
+        r = evaluar(pc, datos, cfg_p, por_nota=True)
         fila.update({f"{nombre}_{k}": r[k] for k in CLAVES})
     return dict(cfg=cfg, commit_modelo=commit_modelo, metricas=fila, dispositivo=device)
 

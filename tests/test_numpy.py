@@ -477,3 +477,41 @@ def test_reporte_con_ms_promediados():
     assert [(a.tipo, a.tecla, a.paso) for a in prom] == ref
     with pytest.raises(ValueError):
         reporte_hibrido(est, X, 75.0)  # el promedio necesita los ms de la red
+
+
+# ------------------------------------------------------------------ E22: nota muy desviada en vez de "no se tocó"
+def test_reubicar_omitidas():
+    from asistente.metricas import avisos_por_nota, reubicar_omitidas
+
+    T, k = 60, 40
+    S = np.zeros((T, 88))
+    S[20:35, k] = 1  # escrita en el paso 20
+    est = np.zeros((T, 88), int)
+    est[20:35, k] = OMITIDA  # la red no la ve en su lugar...
+    est[13:19, k] = AGREGADA  # ...y ve una nota "de más" 7 pasos antes: se tocó 280 ms antes
+    dev = np.zeros((T, 88), np.float32)
+    regla = np.zeros((T, 88), np.float32)
+    regla[20, k] = -2.8  # la regla encontró el pico de audio 280 ms antes del inicio escrito
+    assert avisos_por_nota(est, dev * 100, S) == [("omitida", k, 20), ("agregada", k, 13)]
+    e2, d2 = reubicar_omitidas(est, dev, regla, S, "estricta")
+    assert avisos_por_nota(e2, d2 * 100, S) == [("temprano", k, 20)]  # un solo aviso, con los ms de la regla
+    assert d2[20, k] == np.float32(-2.8) and est[20, k] == OMITIDA  # no toca las entradas
+    sin_agr = est.copy()
+    sin_agr[13:19, k] = 0
+    assert np.array_equal(reubicar_omitidas(sin_agr, dev, regla, S, "estricta")[0], sin_agr)
+    assert avisos_por_nota(*(lambda e, d: (e, d * 100))(*reubicar_omitidas(sin_agr, dev, regla, S, "amplia")), S) == [
+        ("temprano", k, 20)
+    ]
+    assert np.array_equal(reubicar_omitidas(est, dev, np.zeros_like(regla), S, "amplia")[0], est)  # sin pico: nada
+    assert reubicar_omitidas(est, dev, regla, S, "no")[0] is est
+    with pytest.raises(ValueError):
+        reubicar_omitidas(est, dev, regla, S, "otra")
+
+
+def test_texto_marca_muy_desviada():
+    from asistente.reporte import Aviso
+
+    assert (
+        Aviso("temprano", 39, 0, 0.0, 1, 3.0, -280.0).texto() == "tiempo 3 · Do4: 280 ms antes de tiempo (muy desviada)"
+    )
+    assert Aviso("tarde", 39, 0, 0.0, 1, 3.0, 120.0).texto() == "tiempo 3 · Do4: 120 ms tarde"

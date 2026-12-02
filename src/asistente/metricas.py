@@ -244,3 +244,40 @@ def combinar_ms(dev_red, dev_regla, modo: str, tol_ms: float = 50.0, umbral_ms: 
     if modo == "umbral":
         return np.where(np.abs(dev_red) >= umbral_ms / UNIDAD_DEV_MS, dev_red, 0.0).astype(np.float32)
     raise ValueError(f"modo de ms desconocido: {modo}")
+
+
+def reubicar_omitidas(estado, dev, dev_regla, partitura, modo: str = "estricta", radio_pasos: int = 8):
+    """Nota muy desviada en vez de "no se tocó" (propuesta de la demo de E21; medido en E22).
+
+    Si el estudiante toca una nota 250-300 ms fuera de lugar, casi no se solapa con su tramo escrito y la red
+    la marca como omitida (y a veces la nota tocada como "de más"). Para cada nota escrita predicha omitida
+    en la mayor parte de su duración:
+    - "estricta": si la regla encontró un pico de audio de esa tecla cerca del inicio escrito (desviación
+      distinta de 0) Y la red ve una nota "de más" de esa tecla a <= `radio_pasos` del tramo escrito.
+    - "amplia": basta el pico de audio.
+    - "no": no cambia nada.
+    Si se cumple, la nota pasa a "correcta" en su tramo escrito y su desviación es la que midió la regla:
+    el aviso será "tarde" o "temprano" con esos ms, y la nota "de más" cercana deja de avisarse (es la misma
+    nota, tocada lejos). En valid de partituras, con una red de 24 tramos, la condición estricta solo se
+    cumplió en notas realmente desviadas (15 de 15); la amplia rescata más (28) pero también convierte 6
+    omitidas reales.
+    Devuelve copias de (estado, dev). Unidades de dev y dev_regla: las mismas (p. ej. 100 ms).
+    """
+    if modo == "no":
+        return estado, dev
+    if modo not in ("estricta", "amplia"):
+        raise ValueError(f"modo de reubicación desconocido: {modo}")
+    estado, dev = np.array(estado, copy=True), np.array(dev, copy=True)
+    escrito = np.asarray(partitura) > 0.5
+    T = len(estado)
+    for i, k in zip(*np.nonzero(inicios_partitura(escrito))):
+        largo = _largo_tramo(escrito, i, k)
+        if (estado[i : i + largo, k] == OMITIDA).mean() < 0.5 or dev_regla[i, k] == 0:
+            continue
+        if modo == "estricta":
+            a, b = max(0, i - radio_pasos), min(T, i + largo + radio_pasos)
+            if not (estado[a:b, k] == AGREGADA).any():
+                continue
+        estado[i : i + largo, k] = CORRECTA
+        dev[i, k] = dev_regla[i, k]
+    return estado, dev

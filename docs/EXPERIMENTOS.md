@@ -982,6 +982,54 @@ el reporte aparecen tres patrones (contados a mano sobre las dos listas):
 3. **Notas repetidas de la misma tecla se confunden:** Mi4 escrito en el tiempo 4.5 y tocado 98 ms antes se
    atribuye al Mi4 del tiempo 4 ("120 ms tarde"). Es el problema de asignación que ya se vio en PianoVAM.
 
+### E22 — Nota muy desviada en vez de "no se tocó" (sin reentrenar)
+
+Configuración: [`configs/E22_muy_desviadas.yaml`](../configs/E22_muy_desviadas.yaml). Código:
+`metricas.reubicar_omitidas`, usado por la reevaluación (`reubicar:` en cada estrategia) y por el reporte
+(`reporte_hibrido(..., reubicar=)`). Tabla: `python -m asistente.resumen E22_muy_desviadas --columnas reubicar`.
+
+**De dónde sale.** En la demo del reporte (E21), un Sol4 tocado 280 ms antes y un La4 273 ms antes salían
+como "no se tocó". Una nota tan desviada casi no se solapa con su tramo escrito: la red ve el tramo vacío
+(omitida) y, a veces, la nota tocada como "de más".
+
+**Qué hace.** Para cada nota escrita que la red marca "no se tocó" en la mayor parte de su duración:
+- **estricta:** si la regla encontró un pico de audio de esa tecla cerca del inicio escrito (a 320 ms o
+  menos) **y** la red ve una nota "de más" de esa tecla al lado;
+- **amplia:** basta el pico de audio;
+
+entonces se avisa como "tarde" o "temprano" con los ms de la regla, y la nota "de más" de al lado deja de
+avisarse (es la misma nota, tocada lejos). En el texto, desde 200 ms se agrega "(muy desviada)".
+
+**Diagnóstico (2/12, CPU; red de 24 tramos con la configuración de E19, valid de partituras).** De las notas
+que la red marcó "no se tocó":
+
+| Qué pasó de verdad | Notas | Con pico de audio | Con pico y "de más" al lado |
+|---|---|---|---|
+| desviada >= 150 ms | 32 | 23 | **15** |
+| desviada 50-150 ms | 7 | 5 | 2 |
+| no se tocó (de verdad) | 167 | 6 | **0** |
+| tocada a tiempo (error de la red) | 42 | 12 | **0** |
+
+En la misma red (1 semilla), F1 de avisos por nota con los ms promediados:
+
+| | Avisos | Precisión | Recall | No se tocó | De más | Tarde | Antes |
+|---|---|---|---|---|---|---|---|
+| promedio (E21) | 0.620 | 0.64 | 0.60 | 0.606 | 0.738 | 0.558 | 0.594 |
+| + estricta | 0.632 | 0.66 | 0.61 | 0.623 | 0.746 | 0.583 | 0.596 |
+| + amplia | **0.643** | 0.67 | 0.62 | **0.643** | 0.746 | **0.599** | 0.604 |
+
+Sube incluso el F1 de "no se tocó": se quitan avisos falsos de notas que sí se tocaron, aunque lejos.
+
+**Cuidado:** la condición se diseñó mirando este mismo valid. E22 la prueba con otras redes (las de 112
+tramos y las de PianoVAM, 3 semillas). Mientras tanto, el reporte usa la **estricta** (en el diagnóstico no
+cambió ninguna nota mal).
+
+**Hipótesis (escrita antes de correr E22).** En partituras ganan las dos, más la amplia. En PianoVAM, con
+notas densas y picos de notas vecinas de la misma tecla, la amplia puede convertir omitidas reales y quedar
+por debajo de la estricta.
+
+**Resultados:** pendientes (Colab, sin GPU).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1044,8 +1092,8 @@ el reporte aparecen tres patrones (contados a mano sobre las dos listas):
    aplica.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
-   Siguiente: confirmarlo en test. Ideas que salen de la demo: avisar "muy desviada" en vez de "no se tocó"
-   cuando hay una nota de la misma tecla tocada cerca, y emparejar mejor las notas repetidas.
+   Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
+   tocó"~~ (listo como E22) y emparejar mejor las notas repetidas.
 
 
 ## Estado de los experimentos
@@ -1074,6 +1122,7 @@ el reporte aparecen tres patrones (contados a mano sobre las dos listas):
 | E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **hecho** (gana el híbrido A, por poco) |
 | E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
 | E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
+| E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **diagnóstico hecho; por correr en Colab** |
 
 ## Limitaciones (para el informe)
 
