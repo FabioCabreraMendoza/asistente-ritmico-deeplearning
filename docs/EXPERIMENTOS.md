@@ -734,7 +734,7 @@ semillas y hasta 48 grabaciones (una hora por corrida); después en **Colab con 
    con más datos (97 → 67 ms en el inicio real).
 4. **Qué significa:** E19 y E20 miden la red sola y el híbrido en igualdad de condiciones.
 
-### E19 y E20 — La red sola contra el híbrido, medidos igual (por correr en Colab)
+### E19 y E20 — La red sola contra el híbrido, medidos igual
 
 Barridos: [`configs/E19_red_sola_partituras.yaml`](../configs/E19_red_sola_partituras.yaml) y
 [`configs/E20_red_sola_pianovam.yaml`](../configs/E20_red_sola_pianovam.yaml). Celdas listas en
@@ -793,7 +793,67 @@ ms). E20 mide si con 96 y 192 grabaciones eso cambia. `metricas.reanclar_en_part
   debería repetir 0.780. La red con ancla en la partitura mejora mucho frente a E13 con más datos, pero
   probablemente no pasa al híbrido B (notas cortas y densas). Con 192 se acerca más.
 
-**Resultados:** pendientes (Colab con GPU: E19 unos 25 min; E20 unas 4 h en dos celdas).
+**Resultados (2/12, Colab con GPU, Tesla T4, 3 semillas).** Tablas completas:
+[`resultados/E19_red_sola_partituras.md`](resultados/E19_red_sola_partituras.md) y
+[`resultados/E20_red_sola_pianovam.md`](resultados/E20_red_sola_pianovam.md). Columna clave: F1 de avisos por
+nota (lo que ve el estudiante), medidos igual.
+
+**Reproducibilidad.** `partituras_112` (E19) y `pv_maestro_96` (E20) tienen la misma configuración que en E17 y
+E18, y en la misma GPU dan **exactamente** el mismo F1 macro, semilla por semilla (0.8181, 0.8166, 0.8164 y
+0.7792, 0.7762, 0.7840). El código nuevo solo agrega columnas.
+
+E19, partituras reales (16 tramos de 11 obras no vistas, perfil niño):
+
+| Variante | F1 macro | Avisos por nota | Precisión / recall | Tarde / temprano | ms en notas desviadas |
+|---|---|---|---|---|---|
+| regla | 0.598 | 0.445 | | | 61.7 |
+| **híbrido A** (red de 112 tramos + ms de la regla) | 0.817 ± 0.001 | **0.649 ± 0.005** | **0.73** / 0.59 | 0.56 / **0.60** | 61.7 |
+| red sola (la misma red, con sus ms) | 0.817 ± 0.001 | 0.638 ± 0.005 | 0.67 / **0.61** | 0.56 / 0.58 | **48.7** |
+
+E20, PianoVAM + MAESTRO (evaluado en PianoVAM valid):
+
+| Grabaciones | Ancla | F1 macro | Red sola | Híbrido | Tarde / temprano (el mejor de la fila) | ms de la red |
+|---|---|---|---|---|---|---|
+| regla | | 0.602 | | 0.356 (la regla) | | 66.2 (la regla) |
+| 96 | tocada (híbrido B, como E18) | **0.780** ± 0.004 | 0.605 ± 0.017 (reubicada) | 0.686 ± 0.012 | 0.50 / 0.70 (híbrido) | 120 (reubicada) |
+| 96 | partitura | 0.769 ± 0.008 | **0.734 ± 0.014** | 0.731 ± 0.009 (híbrido A) | 0.70 / 0.71 (red) | 73.3 |
+| 192 | tocada (híbrido B) | **0.797** ± 0.006 | 0.620 ± 0.015 (reubicada) | 0.700 ± 0.007 | 0.52 / 0.71 (híbrido) | 116 (reubicada) |
+| **192** | **partitura** | 0.783 ± 0.007 | **0.754 ± 0.009** | 0.738 ± 0.009 (híbrido A) | **0.72 / 0.77** (red) | **65.7** |
+
+**Conclusiones.**
+1. **Partituras (E19): se rechaza la hipótesis; el híbrido A sigue ganando**, por poco (0.649 contra 0.638,
+   unas 2 desviaciones entre semillas). La red mide mejor los ms en las notas que de verdad se desviaron
+   (49 contra 62 ms), pero también "ve" desviaciones de 50 ms o más en notas tocadas a tiempo: da más
+   avisos falsos (precisión 0.67 contra 0.73). La regla, en una nota a tiempo, encuentra el pico de audio
+   justo en el inicio escrito y da casi 0. **Lección:** un error medio menor en las notas desviadas no
+   garantiza mejores avisos; también importa no inventar errores. `configs/recomendado.yaml` (híbrido A) se
+   mantiene para los ejercicios con metrónomo.
+2. **PianoVAM (E20): con 96 grabaciones o más, el ancla en la partitura le gana a la tocada en lo que ve el
+   estudiante**, y se invierte la conclusión de E13 (que se sacó con 6 grabaciones): 0.734 contra 0.686 con
+   96, y 0.754 contra 0.700 con 192. Con 6 grabaciones la red no tenía datos para aprender el ancla en la
+   partitura (en E13 era inestable). Con 96 sí.
+3. **Con 192 grabaciones, la red sola es la mejor opción en PianoVAM:** 0.754 de avisos contra 0.738 del
+   híbrido A (≈1.7 desviaciones entre semillas: ventaja chica pero constante, las 3 semillas a favor) y
+   0.700 del híbrido B. Mide los ms igual que la regla (65.7 contra 66.2) y gana en "tarde" y "temprano".
+   Con 96 ya empataba con el híbrido A (0.734 contra 0.731).
+4. **El F1 macro y los avisos eligen distinto.** Por F1 macro gana el ancla tocada (0.797 contra 0.783 con
+   192: clasifica mejor "de más"), pero en avisos pierde por 0.05. El F1 macro cuenta celdas de 40 ms y el
+   aviso cuenta notas, que es lo que lee el estudiante. Para elegir el modelo que se entrega conviene mirar
+   los avisos (sección 14 de `CLAUDE.md`).
+5. **Se confirma el diagnóstico previo:** la red de ancla tocada, obligada a ubicar sus propios ms, queda
+   muy por debajo (0.605 y 0.620; 116-120 ms) aunque tenga 192 grabaciones.
+6. **Por qué la red sola gana en PianoVAM y no en partituras (hipótesis, no verificada):** en PianoVAM las
+   notas son cortas y densas, y la regla a veces toma el pico de audio de una nota vecina de la misma tecla.
+   La red decide con contexto, así que con datos suficientes iguala sus ms y comete menos errores de
+   asignación. En los ejercicios lentos, la regla casi no se confunde.
+
+**Recomendación por dominio.**
+- Ejercicios con metrónomo (el destino): **híbrido A**, sin cambios (`configs/recomendado.yaml`).
+- Interpretaciones densas tipo PianoVAM: **red sola con ancla en la partitura**, entrenada con 192
+  grabaciones o más (`configs/E20_red_sola_pianovam.yaml`, variante `pv_maestro_192_partitura`). El
+  híbrido A queda a 0.016, y el B ya no se recomienda.
+- Pesos guardados en Drive: `resultados/E19_red_sola_partituras/` y `resultados/E20_red_sola_pianovam/`
+  (`modelo_e27c234.pt` por semilla).
 
 ## Síntesis (para el informe y la defensa)
 
@@ -813,12 +873,18 @@ ms). E20 mide si con 96 y 192 grabaciones eso cambia. `metricas.reanclar_en_part
      igual que PianoVAM, y PianoVAM + MAESTRO con 96 grabaciones llega a 0.780 en PianoVAM (E18, Colab con
      GPU y 3 semillas; con 6 de PianoVAM eran 0.638). Con suficientes datos, la red alcanza a la regla en los
      ms en partituras (49 contra 62 ms). En PianoVAM, la red con ancla tocada parecía empatar (67 contra 66),
-     pero leída en el inicio real; ubicando ella misma el inicio, mide mucho peor (control de E20).
+     pero leída en el inicio real; ubicando ella misma el inicio, mide mucho peor (E20).
+  -2. (E19-E20) Medir igual cambia las conclusiones. En partituras el híbrido A sigue ganando por poco (0.649
+     contra 0.638 de avisos): la red mide mejor las notas desviadas pero inventa más desviaciones. En
+     PianoVAM, con 96 grabaciones o más, el ancla en la partitura supera a la tocada (al revés que en E13,
+     con 6), y con 192 la **red sola** es la mejor: 0.754 de avisos contra 0.738 del híbrido A y 0.700 del B.
+     El F1 macro habría elegido el modelo equivocado: para entregar, mirar los avisos.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
-     ancla con la que se entrena la red depende del dominio: en la partitura para ejercicios con metrónomo
-     (híbrido A) y en el inicio tocado para notas reales cortas y densas (híbrido B).
+     ancla con la que se entrena la red depende del dominio y de cuántos datos hay: en la partitura para
+     ejercicios con metrónomo (híbrido A); en notas reales cortas y densas, en el inicio tocado con pocos
+     datos (híbrido B, E13) y en la partitura con 96 grabaciones o más (E20).
   1. La partitura es imprescindible (E01): respalda el requisito del profesor.
   2. La GRU bidireccional es la mejor opción del curso (E02), pero necesita capacidad (E03), entrenamiento
      (E00, E03) y pesos de clase (E04). Con la configuración del notebook ni siquiera superaba a una regla.
@@ -845,7 +911,8 @@ ms). E20 mide si con 96 y 192 grabaciones eso cambia. `metricas.reanclar_en_part
    `fuente: pianovam_midi` y `configs/recomendado.yaml`, con `min_pasos_aviso: 1`.
 4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
    aplica.
-5. **Red sola contra híbrido** (E17 y E18 lo piden): listo para correr como E19 y E20 (ver arriba).
+5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**. Siguiente: en partituras, bajar los avisos falsos de
+   la red (p. ej. exigir |desviación| mayor para avisar si el audio no confirma) y volver a compararla.
 
 
 ## Estado de los experimentos
@@ -871,8 +938,8 @@ ms). E20 mide si con 96 y 192 grabaciones eso cambia. `metricas.reanclar_en_part
 | E16 | MAESTRO como segundo dataset: ¿más datos o datos distintos? (evaluado en PianoVAM) | **hecho** |
 | E17 | Escalar partituras reales: 24 → 56 → 112 tramos | **hecho** (3 semillas en Colab con GPU) |
 | E18 | Escalar PianoVAM + MAESTRO: 12 → 24 → 48 → 96 grabaciones | **hecho** (96 y 3 semillas en Colab con GPU) |
-| E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **listo, por correr en Colab** |
-| E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **control hecho; por correr en Colab** |
+| E19 | Red sola contra híbrido A en partituras (112 tramos), medidos igual | **hecho** (gana el híbrido A, por poco) |
+| E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
 
 ## Limitaciones (para el informe)
 
