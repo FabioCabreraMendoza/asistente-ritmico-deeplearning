@@ -21,6 +21,8 @@ from .metricas import (
     avisos,
     avisos_por_nota,
     combinar_ms,
+    filtrar_agregadas,
+    golpes_emparejados,
     inicios_partitura,
     regla_emparejada,
     reubicar_omitidas,
@@ -111,13 +113,16 @@ def construir_reporte(
     partitura=None,
     mask_inicio=None,
     por_nota: bool = False,
+    filtrar_cercanas: bool = True,
 ) -> list:
     """Avisos ordenados en el tiempo. `partitura` (T,88): leer la desviación en los inicios escritos (híbrido).
     `mask_inicio`: usar las etiquetas reales (para comparar con lo que de verdad pasó). `por_nota`: un aviso
     como mucho por nota escrita (`metricas.avisos_por_nota`)."""
     out = []
     if por_nota and partitura is not None and mask_inicio is None:
-        lista = avisos_por_nota(np.asarray(estado), np.asarray(dev_ms), partitura, tol_ms, min_pasos)
+        lista = avisos_por_nota(
+            np.asarray(estado), np.asarray(dev_ms), partitura, tol_ms, min_pasos, filtrar_cercanas=filtrar_cercanas
+        )
     else:
         lista = avisos(
             np.asarray(estado),
@@ -148,6 +153,7 @@ def reporte_hibrido(
     ms: str = "promedio",
     reubicar: str = "amplia",
     emparejar: str = "perdedoras",
+    agregadas: str = "emparejado",
 ) -> list:
     """Reporte recomendado. estado: (T,88) predicho por la red. X: (T,264) entradas.
 
@@ -164,6 +170,10 @@ def reporte_hibrido(
     tecla (notas repetidas, `metricas.regla_emparejada`, E23). Por defecto "perdedoras": en los controles de
     CPU subió los avisos en partituras (0.643 -> 0.645) y sobre todo en PianoVAM (0.746 -> 0.775); falta
     confirmarlo con 3 semillas en E23. "no" deja el reporte como antes.
+    agregadas: cómo se decide un aviso "de más" (`metricas.filtrar_agregadas`, E24). Por defecto "emparejado":
+    si hay golpe de audio, decide el emparejamiento (libre = nota de más; emparejado = una nota escrita
+    corrida); sin golpe, el filtro por distancia de E14. "golpe_libre" exige además un golpe libre (mejor en
+    PianoVAM, algo peor en partituras); "radio" deja el filtro de E14.
     Por defecto, un aviso como mucho por nota escrita (E14: precisión 0.60 -> 0.82 en adulto)."""
     _, dev_regla = predecir_regla(X, paso_s, ancla="partitura")
     S = X[:, RAMAS["partitura"]]
@@ -175,6 +185,8 @@ def reporte_hibrido(
     if emparejar != "no":
         dev = aplicar_emparejamiento(dev, dev_regla, conf, perd, emparejar)
     estado, dev = reubicar_omitidas(estado, dev, dev_regla, S, reubicar)
+    if agregadas != "radio":
+        estado = filtrar_agregadas(estado, golpes_emparejados(X[:, RAMAS["audio"]], S, paso_s), agregadas, partitura=S)
     return construir_reporte(
         estado,
         dev * UNIDAD_DEV_MS,
@@ -185,6 +197,7 @@ def reporte_hibrido(
         min_pasos,
         partitura=X[:, RAMAS["partitura"]],
         por_nota=por_nota,
+        filtrar_cercanas=agregadas in ("radio", "exigir_golpe"),
     )
 
 

@@ -573,3 +573,49 @@ def test_reporte_con_emparejamiento():
     con = reporte_hibrido(est, X, 75.0, ms="regla", reubicar="no")  # "perdedoras", por defecto
     assert [(a.tipo, a.paso) for a in sin] == [("tarde", 10), ("temprano", 20)]  # 280 ms tarde, prestado
     assert [(a.tipo, a.paso, round(a.ms)) for a in con] == [("temprano", 20, -120)]
+
+
+# ------------------------------------------------------------------ E24: avisos "de más" con respaldo del audio
+def test_golpes_emparejados_y_filtrar_agregadas():
+    from asistente.metricas import avisos_por_nota, filtrar_agregadas, golpes_emparejados
+
+    T, k = 60, 40
+    S = np.zeros((T, 88))
+    S[20:26, k] = 1  # Mi4 escrito en 20, tocado a tiempo
+    A = np.zeros((T, 88))
+    A[20, k] = 0.9  # su golpe
+    A[26, k] = 0.9  # otro golpe 6 pasos después: una nota de más real, cerca de la escrita
+    A[45, k + 3] = 0.9  # nota de más en otra tecla, lejos de todo
+    G = golpes_emparejados(A, S)
+    assert G[20, k] == 2 and G[26, k] == 1 and G[45, k + 3] == 1 and G.sum() == 4
+    est = np.zeros((T, 88), int)
+    est[20:26, k] = CORRECTA
+    est[26:30, k] = AGREGADA  # la red ve la nota de más (con golpe libre)
+    est[45:48, k + 3] = AGREGADA  # con golpe libre, lejos
+    est[50:52, k + 5] = AGREGADA  # sin golpe: ruido del video
+    dev = np.zeros((T, 88))
+    # filtro de E14: borra la nota de más real (cae a <= 8 pasos de la escrita) y deja el ruido
+    assert sorted(avisos_por_nota(est, dev, S)) == [("agregada", k + 3, 45), ("agregada", k + 5, 50)]
+    e1 = filtrar_agregadas(est, G, "golpe_libre")
+    assert sorted(avisos_por_nota(e1, dev, S, filtrar_cercanas=False)) == [("agregada", k, 26), ("agregada", k + 3, 45)]
+    e2 = filtrar_agregadas(est, G, "emparejado", partitura=S)  # sin golpe: decide la distancia (lejos: se queda)
+    assert sorted(avisos_por_nota(e2, dev, S, filtrar_cercanas=False)) == [
+        ("agregada", k, 26),
+        ("agregada", k + 3, 45),
+        ("agregada", k + 5, 50),
+    ]
+    e3 = filtrar_agregadas(est, G, "exigir_golpe")
+    assert sorted(avisos_por_nota(e3, dev, S)) == [("agregada", k + 3, 45)]
+    corrida = est.copy()
+    corrida[20:26, k] = OMITIDA
+    corrida[26:30, k] = 0
+    corrida[17:20, k] = AGREGADA  # la escrita tocada 3 pasos antes: su golpe está emparejado con ella
+    A2 = np.zeros((T, 88))
+    A2[17, k] = 0.9
+    e4 = filtrar_agregadas(corrida, golpes_emparejados(A2, S), "emparejado", partitura=S)
+    assert not (e4[:, k] == AGREGADA).any()  # no es una nota de más: es la escrita, corrida
+    assert filtrar_agregadas(est, G, "radio") is est
+    with pytest.raises(ValueError):
+        filtrar_agregadas(est, G, "otro")
+    with pytest.raises(ValueError):
+        filtrar_agregadas(est, G, "emparejado")  # necesita la partitura

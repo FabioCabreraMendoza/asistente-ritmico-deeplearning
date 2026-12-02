@@ -23,6 +23,8 @@ from .metricas import (
     emparejar_avisos,
     f1_macro,
     f1_por_clase,
+    filtrar_agregadas,
+    golpes_emparejados,
     mae_ms,
     reanclar_en_partitura,
     regla_emparejada,
@@ -120,7 +122,7 @@ def predecir_grabacion(modelo, X: np.ndarray, W: int, H: int, device: str, apaga
     return prob / cuenta[:, :, None], dev / cuenta
 
 
-def evaluar(predictor, datos: list, cfg: Config, apagar=(), por_nota: bool = False) -> dict:
+def evaluar(predictor, datos: list, cfg: Config, apagar=(), por_nota: bool = False, filtrar_cercanas=True) -> dict:
     """predictor(X, apagar) -> (estado (T,88), dev (T,88) en 100 ms). datos: lista de (X, est, dev, m)."""
     Y, P, DP, DR, M, av_p, av_r = [], [], [], [], [], [], []
     tol, tolp, minp = cfg.evaluacion.tol_ms, cfg.evaluacion.tol_evento_pasos, cfg.evaluacion.min_pasos_aviso
@@ -131,7 +133,9 @@ def evaluar(predictor, datos: list, cfg: Config, apagar=(), por_nota: bool = Fal
         # la tecla se marca con el número de grabación para no emparejar avisos de grabaciones distintas
         S = X[:, RAMAS["partitura"]] if cfg.modelo.ancla_dev == "partitura" else None
         if por_nota and S is not None:
-            lista = avisos_por_nota(e_pred, d_pred * UNIDAD_DEV_MS, S, tol, min_pasos=minp)
+            lista = avisos_por_nota(
+                e_pred, d_pred * UNIDAD_DEV_MS, S, tol, min_pasos=minp, filtrar_cercanas=filtrar_cercanas
+            )
         else:
             lista = avisos(e_pred, d_pred * UNIDAD_DEV_MS, tol, min_pasos=minp, partitura=S)
         av_p += [(t, r * 1000 + k, i) for t, k, i in lista]
@@ -204,11 +208,19 @@ def predictor_red_en_partitura(predictor, cfg: Config):
 
 
 def predictor_combinado(
-    predictor, cfg: Config, modo: str, umbral_ms: float = 0.0, reubicar: str = "no", emparejar: str = "no"
+    predictor,
+    cfg: Config,
+    modo: str,
+    umbral_ms: float = 0.0,
+    reubicar: str = "no",
+    emparejar: str = "no",
+    agregadas: str = "radio",
 ):
     """Estado de la red + ms combinados de la red y la regla según `modo` (ver `combinar_ms`). `reubicar`:
     notas muy desviadas en vez de "no se tocó" (`metricas.reubicar_omitidas`, E22). `emparejar`: cada golpe
-    de audio explica una sola nota escrita de su tecla (`metricas.regla_emparejada`, E23)."""
+    de audio explica una sola nota escrita de su tecla (`metricas.regla_emparejada`, E23). `agregadas`: avisos
+    "de más" respaldados por el audio (`metricas.filtrar_agregadas`, E24; con "golpe_libre" o "emparejado",
+    evaluar con `filtrar_cercanas=False`, porque el filtro por distancia ya se aplicó o se reemplazó)."""
     from dataclasses import replace
 
     cfg_p = replace(cfg, modelo=replace(cfg.modelo, ancla_dev="partitura"))  # la regla mide en el inicio escrito
@@ -224,7 +236,11 @@ def predictor_combinado(
         dev = combinar_ms(dev_red, dev_regla, modo, cfg.evaluacion.tol_ms, umbral_ms)
         if emparejar != "no":
             dev = aplicar_emparejamiento(dev, dev_regla, conf, perd, emparejar)
-        return reubicar_omitidas(estado, dev, dev_regla, S, reubicar)
+        estado, dev = reubicar_omitidas(estado, dev, dev_regla, S, reubicar)
+        if agregadas != "radio":
+            A = X[:, RAMAS["audio"]] if "audio" not in apagar else np.zeros_like(X[:, RAMAS["audio"]])
+            estado = filtrar_agregadas(estado, golpes_emparejados(A, S, cfg.datos.paso_s), agregadas, partitura=S)
+        return estado, dev
 
     return f
 

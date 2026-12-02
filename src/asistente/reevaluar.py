@@ -14,6 +14,7 @@ Formato del YAML:
   estrategias: {regla: {modo: regla}, umbral_75: {modo: umbral, umbral_ms: 75}, ...}
                # opcional en cada una: reubicar: estricta | amplia (notas muy desviadas, E22)
                # y emparejar: perdedoras | conflictos (notas repetidas de la misma tecla, E23)
+               # y agregadas: exigir_golpe | golpe_libre | emparejado (avisos "de más" con respaldo del audio, E24)
 """
 
 from __future__ import annotations
@@ -76,10 +77,11 @@ def reevaluar_carpeta(carpeta: str, estrategias: dict, cambios: dict | None = No
     cfg_p, datos = valid_en_partitura(cfg)
     fila = {"f1_macro": evaluar(pred, datos, cfg_p)["f1_macro"]}
     for nombre, e in estrategias.items():
+        agr = e.get("agregadas", "radio")
         pc = predictor_combinado(
-            pred, cfg, e["modo"], e.get("umbral_ms", 0.0), e.get("reubicar", "no"), e.get("emparejar", "no")
+            pred, cfg, e["modo"], e.get("umbral_ms", 0.0), e.get("reubicar", "no"), e.get("emparejar", "no"), agr
         )
-        r = evaluar(pc, datos, cfg_p, por_nota=True)
+        r = evaluar(pc, datos, cfg_p, por_nota=True, filtrar_cercanas=agr in ("radio", "exigir_golpe"))
         fila.update({f"{nombre}_{k}": r[k] for k in CLAVES})
     return dict(cfg=cfg, commit_modelo=commit_modelo, metricas=fila, dispositivo=device)
 

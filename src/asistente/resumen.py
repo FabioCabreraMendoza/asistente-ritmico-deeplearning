@@ -66,8 +66,12 @@ EMPAREJAR = ("promedio_amplia", "perdedoras", "conflictos")
 COLUMNAS_EMPAREJAR = columnas_estrategias(
     EMPAREJAR, extra=[("f1_aviso_omitida", "No tocada"), ("f1_aviso_tarde", "Tarde"), ("f1_aviso_temprano", "Antes")]
 )
+# E24: avisos "de más" con respaldo del audio (metricas.filtrar_agregadas)
+AGREGADAS = ("e23", "exigir_golpe", "golpe_libre", "emparejado")
+COLUMNAS_AGREGADAS = columnas_estrategias(AGREGADAS, extra=[("f1_aviso_agregada", "De más")])
 TABLAS = {
     "general": COLUMNAS,
+    "agregadas": COLUMNAS_AGREGADAS,
     "emparejar": COLUMNAS_EMPAREJAR,
     "red_vs_hibrido": COLUMNAS_RED_HIBRIDO,
     "estrategias": COLUMNAS_ESTRATEGIAS,

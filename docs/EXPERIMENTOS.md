@@ -1142,6 +1142,57 @@ en PianoVAM (+0.02 a +0.03); `perdedoras` y `conflictos` empatan.
 Todo se eligió mirando valid (3 pasos, cada uno con pocas opciones): falta confirmarlo en test al cierre
 del hito.
 
+### E24 — Avisos "de más" con respaldo del audio (sin reentrenar)
+
+Configuración: [`configs/E24_avisos_de_mas.yaml`](../configs/E24_avisos_de_mas.yaml). Código:
+`metricas.golpes_emparejados` y `metricas.filtrar_agregadas`, usados por la reevaluación (`agregadas:` en
+cada estrategia) y por el reporte (`reporte_hibrido(..., agregadas=)`). Tabla: `python -m asistente.resumen
+E24_avisos_de_mas --columnas agregadas`.
+
+**Diagnóstico (2/12, CPU; red de PianoVAM de 12 grabaciones con ancla en la partitura, valid, con lo mejor de
+E23).** 135 avisos "de más" acertados, 44 falsos y 137 perdidos.
+
+| Por qué se perdió una nota de más real | Notas |
+|---|---|
+| la red la vio, pero la borró el filtro por distancia de E14 (nota escrita de la misma tecla a <= 320 ms) | **72** |
+| nota de 1-2 pasos que la red no vio | 31 |
+| la red la tomó por correcta | 24 |
+| otros | 10 |
+
+| Avisos "de más" dados | Con golpe de audio a <= 2 pasos del inicio | Sin golpe |
+|---|---|---|
+| acertados (135) | **129** | 6 |
+| falsos (44) | 4 | **40** |
+
+El filtro de E14 se pensó para ejercicios lentos ("si hay una nota escrita de la misma tecla cerca, el tramo
+'de más' es esa nota corrida"). En PianoVAM, con notas densas, casi siempre hay una cerca y borra notas de más
+reales. Y casi todos los avisos falsos no tienen golpe de audio: el video ve una tecla apretada que no sonó.
+
+**Tres formas de decidir con el audio** (`golpes_emparejados` marca cada golpe como libre o emparejado con una
+nota escrita, con el emparejamiento uno a uno de E23):
+- `exigir_golpe`: el tramo "de más" necesita un golpe de audio al inicio; se mantiene el filtro de E14.
+- `golpe_libre`: necesita un golpe **libre** (que no explique ninguna nota escrita); reemplaza al filtro de E14.
+- `emparejado`: el audio decide solo cuando hay golpe (libre: se avisa; emparejado: es la nota escrita corrida
+  y no se avisa); sin golpe, se aplica el filtro de E14.
+
+**Controles en CPU (1 semilla, redes de prueba, sobre lo mejor de E23):**
+
+| | PianoVAM: avisos | PianoVAM: "de más" | Partituras: avisos | Partituras: "de más" |
+|---|---|---|---|---|
+| E23 (filtro de E14) | 0.775 | 0.599 | 0.645 | 0.746 |
+| exigir_golpe | 0.788 | 0.637 | 0.639 | 0.747 |
+| golpe_libre | **0.808** | **0.740** | 0.640 | 0.750 |
+| **emparejado** | 0.794 | 0.697 | **0.646** | 0.748 |
+
+En partituras, exigir un golpe pierde notas de más reales (el recall baja de 0.61 a 0.57); posible causa, no
+verificada: notas de más que el audio simulado no detecta. `emparejado` es la única que no pierde en ninguno
+de los dos dominios, y es la que usa el reporte por defecto mientras E24 decide.
+
+**Hipótesis para E24 (3 semillas, redes de Colab):** lo mismo que en los controles. `golpe_libre` gana en
+PianoVAM pero pierde en partituras; `emparejado` mejora PianoVAM sin perder en partituras.
+
+**Resultados:** pendientes (Colab, sin GPU).
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1212,7 +1263,7 @@ del hito.
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
    Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
    tocó"~~ (**hecho en E22**, gana la variante amplia) y ~~emparejar mejor las notas repetidas~~ (**hecho
-   en E23**). El aviso más débil en PianoVAM es ahora "de más" (0.686).
+   en E23**). El aviso más débil en PianoVAM es ahora "de más" (0.686): listo como E24.
 
 
 ## Estado de los experimentos
@@ -1243,6 +1294,7 @@ del hito.
 | E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
 | E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
 | E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
+| E24 | Avisos "de más" con respaldo del audio (reevaluación) | **controles hechos; por correr en Colab** |
 
 ## Limitaciones (para el informe)
 

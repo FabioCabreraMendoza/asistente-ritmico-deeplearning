@@ -114,7 +114,14 @@ def reanclar_en_partitura(estado, dev, partitura, radio_pasos: int = 8):
 
 
 def avisos_por_nota(
-    estado, dev_ms, partitura, tol_ms: float = 50.0, min_pasos: int = 1, union_pasos: int = 2, radio_pasos: int = 8
+    estado,
+    dev_ms,
+    partitura,
+    tol_ms: float = 50.0,
+    min_pasos: int = 1,
+    union_pasos: int = 2,
+    radio_pasos: int = 8,
+    filtrar_cercanas: bool = True,
 ):
     """Avisos por NOTA ESCRITA (lo que ve el estudiante; propuesta tras la demo del reporte).
 
@@ -123,6 +130,7 @@ def avisos_por_nota(
     - "agregada": tramos predichos 'agregada' de la misma tecla separados por <= `union_pasos` se unen en
       uno; se descarta el tramo si cae a <= `radio_pasos` (8 pasos = 320 ms, el radio de búsqueda de la
       regla) de una nota escrita de la misma tecla que sí se tocó: es esa nota desplazada, no una nota de más.
+      Con `filtrar_cercanas=False` no se aplica ese filtro: lo reemplaza `filtrar_agregadas` (E24).
     """
     estado = np.asarray(estado)
     escrito = np.asarray(partitura) > 0.5
@@ -151,7 +159,9 @@ def avisos_por_nota(
         for a, b in tramos:
             if b - a < min_pasos:
                 continue
-            cerca = any(a < f + radio_pasos and i0 - radio_pasos < b for i0, f in tocadas.get(k, []))
+            cerca = filtrar_cercanas and any(
+                a < f + radio_pasos and i0 - radio_pasos < b for i0, f in tocadas.get(k, [])
+            )
             if not cerca and a < T:
                 out.append(("agregada", int(k), int(a)))
     return out
@@ -372,3 +382,72 @@ def aplicar_emparejamiento(dev, dev_emp, conflicto, perdedora, modo: str = "perd
         dev[conflicto] = dev_emp[conflicto]
     dev[perdedora] = 0.0
     return dev
+
+
+def golpes_emparejados(A, partitura, paso_s: float = 0.04, busqueda_ms: float = 320.0, umbral: float = 0.5):
+    """Golpes de audio (picos de la rama de audio) marcados según el emparejamiento uno a uno con las notas
+    escritas de su tecla (`_emparejar_1d`, E23): 0 = sin golpe, 1 = golpe libre (no explica ninguna nota
+    escrita: candidato a nota de más), 2 = golpe emparejado con una nota escrita. Matriz (T,88) int8."""
+    A = np.asarray(A)
+    ini = inicios_partitura(np.asarray(partitura) > 0.5)
+    radio = int(round(busqueda_ms / 1000.0 / paso_s))
+    out = np.zeros(A.shape, np.int8)
+    por_tecla: dict = {}
+    for k, i in picos(A, umbral):
+        por_tecla.setdefault(k, []).append(i)
+    for k, golpes in por_tecla.items():
+        golpes = sorted(golpes)
+        out[golpes, k] = 1
+        pareja = _emparejar_1d([int(i) for i in np.nonzero(ini[:, k])[0]], golpes, radio)
+        out[list(pareja.values()), k] = 2
+    return out
+
+
+def filtrar_agregadas(
+    estado, golpes, modo: str = "golpe_libre", ventana: int = 2, partitura=None, radio_pasos: int = 8
+):
+    """Quita tramos predichos "de más" que el audio no respalda (E24). En PianoVAM, 40 de 44 avisos falsos de
+    "de más" no tenían golpe de audio a <= 2 pasos de su inicio, y 129 de 135 aciertos sí.
+    - "exigir_golpe": el tramo necesita algún golpe a <= `ventana` pasos de su inicio;
+    - "golpe_libre": necesita un golpe LIBRE (que no explique ninguna nota escrita). Un golpe emparejado es
+      la nota escrita tocada corrida, no una nota de más. Con este modo, `avisos_por_nota` debe llamarse con
+      `filtrar_cercanas=False`: el golpe libre reemplaza al filtro por distancia de E14 (igual con "emparejado");
+    - "emparejado": el audio decide solo cuando hay golpe: libre, el tramo se queda (aunque haya una nota
+      escrita de la misma tecla cerca); emparejado con una nota escrita, se quita (es esa nota, corrida). Sin
+      golpe se aplica aquí el filtro por distancia de E14 (necesita `partitura`): se quita si cae a <=
+      `radio_pasos` de una nota escrita de la misma tecla que no se predijo omitida;
+    - "radio": sin cambios (el filtro por distancia de E14 queda en `avisos_por_nota`).
+    Devuelve una copia (los tramos quitados pasan a "sin nota")."""
+    if modo == "radio":
+        return estado
+    if modo not in ("exigir_golpe", "golpe_libre", "emparejado"):
+        raise ValueError(f"modo de agregadas desconocido: {modo}")
+    estado = np.array(estado, copy=True)
+    T = len(estado)
+    valido = (golpes > 0) if modo == "exigir_golpe" else (golpes == 1)
+    if modo == "emparejado":
+        if partitura is None:
+            raise ValueError('el modo "emparejado" necesita la partitura')
+        escrito = np.asarray(partitura) > 0.5
+        tocadas = {}
+        for i, k in zip(*np.nonzero(inicios_partitura(escrito))):
+            largo = _largo_tramo(escrito, i, k)
+            if (estado[i : i + largo, k] == OMITIDA).mean() < 0.5:
+                tocadas.setdefault(int(k), []).append((int(i), int(i + largo)))
+    for k in range(estado.shape[1]):
+        agr = np.nonzero(estado[:, k] == AGREGADA)[0]
+        if not len(agr):
+            continue
+        cortes = np.nonzero(np.diff(agr) > 1)[0]
+        for a, b in zip(np.r_[agr[0], agr[cortes + 1]], np.r_[agr[cortes], agr[-1]] + 1):
+            cerca = golpes[max(0, a - ventana) : min(T, a + ventana + 1), k]
+            if modo == "emparejado":
+                if (cerca == 1).any():
+                    continue  # golpe libre: nota de más con respaldo del audio
+                if (cerca == 2).any() or any(
+                    a < f + radio_pasos and i0 - radio_pasos < b for i0, f in tocadas.get(k, [])
+                ):
+                    estado[a:b, k] = 0  # es una nota escrita corrida (por el golpe o por la distancia)
+            elif not valido[max(0, a - ventana) : min(T, a + ventana + 1), k].any():
+                estado[a:b, k] = 0
+    return estado
