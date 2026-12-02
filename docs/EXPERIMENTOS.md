@@ -1112,7 +1112,35 @@ reporte usa `perdedoras` por defecto (la más simple).
 **Hipótesis para E23 (3 semillas, redes de Colab).** Mejora chica en partituras (+0.002 a +0.005) y clara
 en PianoVAM (+0.02 a +0.03); `perdedoras` y `conflictos` empatan.
 
-**Resultados:** pendientes (Colab, sin GPU).
+**Resultados (2/12, Colab en CPU, redes de E19 y E20, 3 semillas).** Tabla completa:
+[`resultados/E23_notas_repetidas.md`](resultados/E23_notas_repetidas.md). Se confirma la hipótesis.
+
+| | Partituras (112 tramos) | PianoVAM, 96 grabaciones | PianoVAM, 192 grabaciones |
+|---|---|---|---|
+| E22 (promedio + reubicar amplia) | 0.680 ± 0.006 | 0.811 ± 0.008 | 0.816 ± 0.006 |
+| **+ emparejar perdedoras** | **0.684 ± 0.006** | **0.839 ± 0.008** | **0.844 ± 0.005** |
+| + emparejar conflictos | 0.684 ± 0.006 | 0.838 ± 0.008 | 0.843 ± 0.005 |
+| precisión con perdedoras | 0.745 (antes 0.736) | 0.907 (antes 0.867) | 0.906 (antes 0.868) |
+
+1. **Mejora en las 9 combinaciones**: +0.003 a +0.004 en partituras y +0.026 a +0.029 en PianoVAM. Lo que más
+   sube es la precisión (PianoVAM: 0.87 → 0.91): se van los avisos de tiempo con ms prestados.
+2. **Por tipo (PianoVAM, 96 grabaciones):** "tarde" 0.796 → 0.850, "antes" 0.819 → 0.857, "no se tocó" 0.933
+   → 0.956 (una nota sin golpe ya no se reubica con el golpe de su vecina). "De más" no cambia (0.686): es
+   ahora el tipo de aviso más débil en PianoVAM.
+3. `perdedoras` y `conflictos` empatan: se queda `perdedoras` (la más simple), que ya es la del reporte.
+4. **Primera vez con los F1 por tipo de E22** (antes no se anotaban): con promedio + reubicar amplia, "no se
+   tocó" 0.694 y "de más" 0.805 en partituras; 0.933 y 0.686 en PianoVAM con 96 grabaciones.
+
+**Lo ganado sin reentrenar (E21 a E23), mismas redes, avisos por nota:**
+
+| | Híbrido de E11-E14 | E21 promedio | E22 + reubicar | **E23 + emparejar** |
+|---|---|---|---|---|
+| Partituras (112 tramos) | 0.649 | 0.656 | 0.680 | **0.684** |
+| PianoVAM, 96 grabaciones | 0.731 | 0.741 | 0.811 | **0.839** |
+| PianoVAM, 192 grabaciones | 0.738 | 0.752 | 0.816 | **0.844** |
+
+Todo se eligió mirando valid (3 pasos, cada uno con pocas opciones): falta confirmarlo en test al cierre
+del hito.
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1145,6 +1173,9 @@ en PianoVAM (+0.02 a +0.03); `perdedoras` y `conflictos` empatan.
   -4. (E22) Mirar los errores uno por uno paga: una nota tocada muy lejos de su lugar no es "no tocada". Si
      el audio encuentra esa tecla cerca, avisarla como "tarde"/"temprano" sube los avisos a 0.680 en
      partituras y a 0.811 en PianoVAM (96 grabaciones), sin reentrenar y en todas las semillas.
+  -5. (E23) Un golpe de audio explica una sola nota: emparejar uno a uno las notas repetidas de la misma
+     tecla quita los ms prestados. Con E21 a E23, sin reentrenar, los avisos pasan de 0.649 a 0.684 en
+     partituras y de 0.731 a 0.839 en PianoVAM (96 grabaciones), sobre todo por más precisión.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -1180,8 +1211,8 @@ en PianoVAM (+0.02 a +0.03); `perdedoras` y `conflictos` empatan.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
    Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
-   tocó"~~ (**hecho en E22**, gana la variante amplia) y ~~emparejar mejor las notas repetidas~~ (listo
-   como E23).
+   tocó"~~ (**hecho en E22**, gana la variante amplia) y ~~emparejar mejor las notas repetidas~~ (**hecho
+   en E23**). El aviso más débil en PianoVAM es ahora "de más" (0.686).
 
 
 ## Estado de los experimentos
@@ -1211,7 +1242,7 @@ en PianoVAM (+0.02 a +0.03); `perdedoras` y `conflictos` empatan.
 | E20 | Red sola (ancla en la partitura) contra híbrido B en PianoVAM + MAESTRO (96 y 192), medidos igual | **hecho** (con 192 gana la red sola) |
 | E21 | Con las redes de E19 y E20, 6 formas de decidir los avisos (reevaluación, sin reentrenar) | **hecho** (gana el promedio de red y regla) |
 | E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
-| E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **controles hechos; por correr en Colab** |
+| E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
 
 ## Limitaciones (para el informe)
 
