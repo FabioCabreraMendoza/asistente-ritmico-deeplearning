@@ -1382,6 +1382,31 @@ F1 de avisos por nota en las 9 grabaciones de test, con los detectores simulados
 4. **Siguiente paso (E27):** afinar la red con salidas reales de V2N y la CRNN (*fine-tuning*), o entrenarla desde
    cero con ellas, y comparar en valid.
 
+### E27 — Afinar la red con salidas reales (por correr en Colab con GPU)
+
+Configuración: [`configs/E27_afinar_reales.yaml`](../configs/E27_afinar_reales.yaml) (entrenamiento) y
+[`configs/E27_valid.yaml`](../configs/E27_valid.yaml) (reevaluación en valid real con las estrategias de avisos).
+Nuevo: `entrenamiento.inicializar` (carpeta con los pesos de una red ya entrenada; `{semilla}` se reemplaza), que
+no cambia la huella de las corridas anteriores.
+
+**Qué se afina y qué no.** Se afina **nuestra red** (la GRU y sus cabezas) para que se acostumbre a las señales
+reales. **V2N y la CRNN siguen congelados** (feature extraction, sección 5 de `CLAUDE.md`). Afinar los detectores
+(la etapa 2) no se justifica: ya rinden lo publicado sobre PianoVAM (0.918 y 0.969) y V2N se entrenó con el train de
+PianoVAM, así que no hay etiquetas nuevas que aprender.
+
+**Variantes** (3 semillas; salidas reales de 24 grabaciones de train y 9 de valid):
+- `desde_cero`: la red entrenada solo con salidas reales (lr 1e-3, hasta 80 épocas).
+- `afinado`: parte de la red de E20 con 192 grabaciones (misma semilla), lr 1e-4 (10 veces menor), hasta 30 épocas.
+- `afinado_mixto`: igual, pero con 24 grabaciones reales y 24 de MAESTRO con detectores simulados.
+
+**Hipótesis (escrita antes de correr).** Afinar recupera buena parte del F1 macro y de la red sola: la red ya sabe
+la tarea y solo tiene que acostumbrarse a las señales reales (sobre todo a los tramos "de más" del video sin golpe
+de audio). Desde cero con 24 grabaciones queda por debajo (E18: con 24 grabaciones simuladas, 0.733 de F1 macro).
+Sumar MAESTRO simulado ayuda poco o nada al afinar. Se elige en valid real (9 grabaciones); test, una sola vez al
+final.
+
+**Resultados:** pendientes.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1493,6 +1518,7 @@ F1 de avisos por nota en las 9 grabaciones de test, con los detectores simulados
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
 | E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **hecho** (se mantiene el orden; final 0.662 / 0.913) |
 | E26 | **Detectores reales** (V2N y la CRNN) en test, redes de E20 sin reentrenar | **hecho** (final 0.824; golpe_libre 0.880) |
+| E27 | **Afinar** la red con salidas reales contra entrenarla desde cero (valid real) | **listo; por correr en Colab (GPU)** |
 
 ## Limitaciones (para el informe)
 

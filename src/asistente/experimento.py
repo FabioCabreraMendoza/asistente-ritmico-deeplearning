@@ -52,7 +52,7 @@ def correr(
 
     t0 = time.time()
     splits = splits or armar_grabaciones(cfg)
-    pred, historia, info = entrenar(cfg, splits)
+    pred, historia, info = entrenar(cfg, splits, resultados=resultados)
     fila = dict(
         fecha=dt.datetime.now().isoformat(timespec="seconds"),
         experimento=experimento,
@@ -68,6 +68,8 @@ def correr(
         dispositivo=info["dispositivo"],
         **_entorno(info["dispositivo"]),
     )
+    if cfg.entrenamiento.inicializar:
+        fila["inicializado_desde"] = cfg.entrenamiento.inicializar.format(semilla=cfg.semilla)
     fila.update(evaluar_completo(pred, info["ds_va"].datos, cfg, "valid"))
     if cfg.modelo.tipo != "regla":
         fila.update(evaluar_hibrido(pred, cfg, splits["valid"], info["ds_va"]))

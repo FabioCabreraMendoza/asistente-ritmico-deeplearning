@@ -126,7 +126,8 @@ Decisiones de diseño que no son obvias:
 - **Verificado con PianoVAM real (29/11):** estructura de `metadata.json` (D6 en `docs/EXPERIMENTOS.md`) y fuente `pianovam_midi` con MIDI reales. Se corrigió la conversión de las esquinas del teclado (venían como texto).
 - **Detectores reales (2/12):** `DetectorVideo` (V2N) **completo y verificado**: pesos de la release v0.1 cargan con strict=True (28.2 M), mismo preprocesamiento que V2N (cuadros y ensamblado idénticos a sus funciones), F1 de *key hold* 0.951 contra el MIDI real en 40 s de una grabación de test (0.988 de acuerdo con las predicciones publicadas por los autores). Rutas por variables de entorno `V2N_REPO` y `V2N_PESOS`. Clave `reg_onset_output` de la CRNN confirmada en su código fuente (no corrida aquí: Zenodo no es accesible desde este entorno). `scripts/verificar_detectores.py` y E26 listos para Colab con GPU.
 - **Detectores reales en test (2/12, Colab):** V2N 0.918 de F1 de *key hold* (publicado 0.909) y CRNN 0.969 de F1 de inicios (publicado 0.967) en las 9 grabaciones de test; desfase audio-video 0 ms en 8 de 9 (`docs/resultados/detectores_test.md`). **E26:** las redes de E20 sin reentrenar, con detectores reales: avisos **0.824** (final) y **0.880** (`golpe_libre`, la recomendada para PianoVAM), contra regla 0.489 e híbrido 0.654; la caída frente a lo simulado (0.913) viene de "de más" (video real con tramos sin golpe de audio). La red se resiente (F1 macro 0.854 → 0.668): siguiente, **E27** (afinar con salidas reales).
-- **No verificado:** entrenar o afinar la red con salidas reales (E27).
+- **E27 listo (2/12):** afinar nuestra red con salidas reales (`entrenamiento.inicializar`, `configs/E27_afinar_reales.yaml`; elegir en `configs/E27_valid.yaml`). V2N y la CRNN quedan congelados: ya rinden lo publicado, afinarlos no se justifica.
+- **No verificado:** el resultado de E27 (por correr en Colab con GPU).
 
 ## 10. Pendientes (en orden)
 
@@ -136,7 +137,7 @@ Decisiones de diseño que no son obvias:
 4. ~~Confirmar `reg_onset_output`~~ (en su código fuente) y medir el **desfase audio/video**: lo mide `scripts/verificar_detectores.py` (`pianovam.desfase_av`); E06 mide cuánto importa.
 5. Correr `fuente: pianovam_midi` (notas reales + detectores simulados) y luego `fuente: pianovam` con pocas grabaciones.
 6. ~~Correr E01-E07~~ **hecho** (E00-E10). Siguientes: las propuestas de mejora al final de `docs/EXPERIMENTOS.md` (salida de desviación, rama de audio, PianoVAM completo).
-7. Decidir si se hace fine-tuning (solo si la etapa 1 deja margen).
+7. ~~Decidir si se hace fine-tuning~~ **decidido (2/12):** los detectores quedan congelados (ya rinden lo publicado en PianoVAM; V2N se entrenó con su train). Se afina **nuestra red** con salidas reales (E27).
 8. Lectura de la partitura de cada ejercicio (MIDI o MusicXML + BPM) y alineación si el estudiante se salta compases.
 9. ~~Grabaciones propias~~: no habrá permisos. En su lugar: partituras reales (Mutopia) y más interpretaciones reales (MAESTRO). Hecho en E17 y E18. Siguientes: (a) ~~comparar el híbrido con la red sola~~ hecho (E19, E20); (b) ~~escalar MAESTRO a 96 y 192~~ hecho (192: red sola 0.754 de avisos); (c) sumar más colecciones de Mutopia (obras nuevas).
 

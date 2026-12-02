@@ -268,8 +268,19 @@ def _apagar_ramas_al_azar(X: torch.Tensor, p: float, gen: torch.Generator):
     return X
 
 
-def entrenar(cfg: Config, splits: dict, registrar=print):
-    """Etapa 1. Devuelve (predictor, historia, info). Selecciona la mejor época por F1 macro en valid."""
+def ruta_inicial(cfg: Config, resultados: str | None = None) -> str:
+    """Carpeta de la red de partida para afinar (`entrenamiento.inicializar`), o "" si se entrena desde cero."""
+    import os
+
+    r = cfg.entrenamiento.inicializar.format(semilla=cfg.semilla)
+    if r and not os.path.isabs(r) and resultados:
+        r = os.path.join(resultados, r)
+    return r
+
+
+def entrenar(cfg: Config, splits: dict, registrar=print, resultados: str | None = None):
+    """Etapa 1. Devuelve (predictor, historia, info). Selecciona la mejor época por F1 macro en valid.
+    Con `entrenamiento.inicializar`, parte de los pesos de una red ya entrenada (afinar, E27)."""
     fijar_semilla(cfg.semilla)
     device = elegir_dispositivo(cfg.entrenamiento.dispositivo)
     sd = cfg.datos.semilla_datos
@@ -281,6 +292,15 @@ def entrenar(cfg: Config, splits: dict, registrar=print):
     ds_tr = Ventanas(splits["train"], cfg, True, semilla=cfg.semilla)
     w = pesos_clase(ds_tr.conteo_clases(), tr.pesos_clase, tr.tope_peso).to(device)
     modelo = AsistenteRitmo(cfg.modelo).to(device)
+    inicial = ruta_inicial(cfg, resultados)
+    if inicial:
+        import glob
+
+        pesos = sorted(glob.glob(f"{inicial}/modelo_*.pt"))
+        if not pesos:
+            raise FileNotFoundError(f"No hay pesos (modelo_*.pt) para afinar en {inicial}")
+        modelo.load_state_dict(torch.load(pesos[-1], map_location=device))
+        registrar(f"afinando desde {pesos[-1]}")
     opt = torch.optim.AdamW(modelo.parameters(), lr=tr.lr, weight_decay=tr.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, tr.epocas) if tr.programador == "coseno" else None
     gen = torch.Generator().manual_seed(cfg.semilla)

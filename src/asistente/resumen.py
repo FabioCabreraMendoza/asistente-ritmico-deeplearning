@@ -94,8 +94,11 @@ COLUMNAS_REALES = (
     ]
     + [(f"test_{e}_mae_desv_ms", f"ms {e}", 1) for e in ("regla", "final")]
 )
+# E27: afinar con salidas reales (reevaluación en valid real)
+COLUMNAS_VALID_REALES = [(k.replace("test_", "valid_"), n, d) for k, n, d in COLUMNAS_REALES]
 TABLAS = {
     "general": COLUMNAS,
+    "valid_reales": COLUMNAS_VALID_REALES,
     "reales": COLUMNAS_REALES,
     "test": COLUMNAS_TEST,
     "agregadas": COLUMNAS_AGREGADAS,

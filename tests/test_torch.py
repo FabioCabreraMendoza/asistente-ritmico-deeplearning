@@ -343,3 +343,34 @@ def test_desfase_av():
         A[i + 2, 3] = 1  # el audio la oye 2 pasos (80 ms) después
     assert desfase_av(V, A) == 2
     assert desfase_av(V, np.zeros_like(A)) == 0  # sin audio: sin desfase que medir
+
+
+def test_afinar_parte_de_los_pesos_guardados(tmp_path):
+    """E27: con entrenamiento.inicializar la red arranca con los pesos de otra corrida (afinar)."""
+    import glob
+
+    import yaml
+
+    from asistente.experimento import correr_barrido
+
+    base = {"datos": {"n_train": 2, "n_valid": 1, "n_test": 1, "dur_s": 8}, "modelo": {"oculto": 8}}
+    (tmp_path / "base.yaml").write_text(yaml.safe_dump({**base, "entrenamiento": {"epocas": 1}}))
+    (tmp_path / "a.yaml").write_text(
+        yaml.safe_dump({"experimento": "A", "base": "base.yaml", "semillas": [3], "variantes": {"red": {}}})
+    )
+    correr_barrido(str(tmp_path / "a.yaml"), "", str(tmp_path / "res"), guardar_modelo=True)
+    origen = torch.load(glob.glob(str(tmp_path / "res/A/red/s3/modelo_*.pt"))[0])
+    # afinar con 0 épocas de mejora posible no existe; se comprueba la carga con lr = 0 (los pesos no cambian)
+    cambios = {"entrenamiento.inicializar": "A/red/s{semilla}", "entrenamiento.lr": 0.0, "entrenamiento.epocas": 1}
+    (tmp_path / "b.yaml").write_text(
+        yaml.safe_dump({"experimento": "B", "base": "base.yaml", "semillas": [3], "variantes": {"afinado": cambios}})
+    )
+    f = correr_barrido(str(tmp_path / "b.yaml"), "", str(tmp_path / "res"), guardar_modelo=True)[0]
+    afinado = torch.load(glob.glob(str(tmp_path / "res/B/afinado/s3/modelo_*.pt"))[0])
+    assert f["inicializado_desde"] == "A/red/s3"
+    assert all(torch.allclose(origen[k], afinado[k]) for k in origen)
+    from asistente import config as C
+
+    sin = C.desde_dict(yaml.safe_load((tmp_path / "base.yaml").read_text()))
+    con = C.desde_dict(C.aplicar_cambios(sin.a_dict(), {"entrenamiento.inicializar": "x"}))
+    assert sin.huella() != con.huella() and "inicializar" not in str(sin.huella())

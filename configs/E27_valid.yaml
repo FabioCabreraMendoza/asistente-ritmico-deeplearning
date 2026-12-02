@@ -1,0 +1,22 @@
+experimento: E27_valid
+split: valid
+pregunta: >
+  Con las estrategias de avisos de E21-E24 (final y golpe_libre), ¿qué red rinde mejor en valid real (9
+  grabaciones de PianoVAM con V2N y la CRNN): la de E20 sin afinar, la afinada, la afinada con MAESTRO o la entrenada
+  desde cero con salidas reales? Aquí se elige; test, una sola vez después (E27_test).
+hipotesis: >
+  La afinada gana a la de E20 sin afinar en F1 macro y en avisos de la red sola; con las estrategias de E21-E24 la
+  ventaja se achica (las reglas ya compensan parte del cambio de dominio). golpe_libre sigue por encima de final en
+  PianoVAM. Desde cero queda por debajo de la afinada.
+modelos:
+  - carpeta: E20_red_sola_pianovam/pv_maestro_192_partitura  # sin afinar (como E26)
+    cambios: {datos.fuente_eval: pianovam, datos.n_valid: 9}
+  - E27_afinar_reales/desde_cero
+  - E27_afinar_reales/afinado
+  - E27_afinar_reales/afinado_mixto
+estrategias:
+  regla: {estado: regla}
+  hibrido: {modo: regla}
+  red: {modo: red}
+  final: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}
+  golpe_libre: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: golpe_libre}
