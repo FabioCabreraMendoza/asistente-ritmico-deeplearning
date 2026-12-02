@@ -1260,7 +1260,48 @@ entrenamiento (misma semilla), comprobado con una prueba automática
 dominios. Las cifras pueden bajar un poco respecto de valid, por la parte de la mejora que sea ajuste a
 valid. `golpe_libre` sigue siendo mejor que `final` en PianoVAM y peor en partituras.
 
-**Resultados:** pendientes (Colab, sin GPU).
+**Resultados (2/12, Colab en CPU, 3 semillas).** Tabla completa: [`resultados/E25_test.md`](resultados/E25_test.md).
+
+F1 de avisos por nota en **test** (media ± desviación entre semillas):
+
+| Etapa | Partituras (21 tramos) | PianoVAM, red de 96 (9 grabaciones) | PianoVAM, red de 192 (9 grabaciones) |
+|---|---|---|---|
+| regla sola (sin red) | 0.436 | 0.431 | 0.431 |
+| híbrido (E11-E14) | 0.624 ± 0.003 | 0.794 ± 0.003 | 0.811 ± 0.004 |
+| red sola (E19-E20) | 0.629 ± 0.002 | 0.805 ± 0.002 | 0.827 ± 0.004 |
+| E21 promedio de ms | 0.644 ± 0.001 | 0.808 ± 0.005 | 0.827 ± 0.005 |
+| E22 + notas muy desviadas | 0.659 ± 0.000 | 0.868 ± 0.004 | 0.871 ± 0.001 |
+| E23 + notas repetidas | 0.659 ± 0.000 | 0.887 ± 0.004 | 0.889 ± 0.001 |
+| **final (E24, el reporte)** | **0.662 ± 0.001** | **0.913 ± 0.004** | **0.916 ± 0.000** |
+| golpe_libre | 0.661 ± 0.005 | 0.926 ± 0.002 | 0.927 ± 0.002 |
+
+| Final, en test | Partituras | PianoVAM 96 | PianoVAM 192 |
+|---|---|---|---|
+| precisión / recall | 0.74 / 0.60 | 0.91 / 0.92 | 0.91 / 0.92 |
+| no tocada / de más / tarde / antes | 0.684 / 0.789 / 0.585 / 0.612 | 0.965 / 0.855 / 0.911 / 0.931 | 0.969 / 0.857 / 0.913 / 0.935 |
+| ms en notas desviadas (regla sola → final) | 71.3 → **53.7** | 50.7 → **40.2** | 50.7 → **39.2** |
+| F1 macro de la red (regla sola) | 0.798 (0.596) | 0.854 (0.655) | 0.867 (0.655) |
+
+1. **Se confirma la hipótesis: el orden se mantiene en test.** Regla < híbrido < red sola < final, en los
+   tres casos. La configuración final supera al híbrido en **las 9 combinaciones** de dominio y semilla:
+   +0.036 a +0.040 en partituras y +0.10 a +0.12 en PianoVAM. También supera a la red sola en las 9.
+2. **La red aporta, y mucho:** la regla sola da 0.43-0.44 de avisos; cualquier versión con red pasa de 0.62.
+   Es el criterio de la sección 14 de `CLAUDE.md` ("si una red no supera a la regla, no aporta").
+3. **Partituras: test queda algo por debajo de valid** (final 0.662 contra 0.685), como se esperaba. La mejora
+   frente al híbrido sí se mantiene (+0.038 en test, +0.036 en valid): lo ganado en E21-E24 no era ajuste a
+   valid. El paso de E23 (notas repetidas) no cambia nada en test de partituras.
+4. **PianoVAM: test queda por encima de valid** (0.913 contra 0.861). Valid tenía solo 2 grabaciones y test 9:
+   no es que el modelo sea mejor en test, sino que la cifra de valid era menos estable. La mejora frente al
+   híbrido (+0.12) es incluso mayor que en valid (+0.13 contra el híbrido A de E20: 0.731 → 0.861).
+5. **golpe_libre:** en PianoVAM vuelve a ganar (+0.009 a +0.014). En partituras, en test, **empata** con
+   final (+0.004, −0.007, +0.003), cuando en valid perdía en las 3 semillas. La decisión de E24 (final =
+   `emparejado` por defecto) se mantiene: no se cambia nada mirando test.
+6. **Lo que más falla en partituras** son los avisos de tiempo (tarde 0.585, antes 0.612): desviaciones chicas,
+   de 50 a 100 ms (E17, demo del reporte).
+
+**Cierre del hito.** Con estos números se cierra la etapa de "cómo decidir los avisos" (E11-E25). Test ya se
+usó: si en el futuro se cambia algo de esta parte, la nueva comparación debe hacerse en valid, y la cifra de
+test de esta sección queda como la del hito.
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1300,6 +1341,9 @@ valid. `golpe_libre` sigue siendo mejor que `final` en PianoVAM y peor en partit
      más reales en PianoVAM. Con el golpe de audio emparejado, "de más" sube de 0.686 a 0.785 en PianoVAM sin
      perder en partituras. Sin reentrenar, E21 a E24: 0.649 → 0.685 en partituras y 0.731 → 0.861 en
      PianoVAM.
+  -7. (E25, test) Todo se confirma en el conjunto que no se miró nunca: avisos por nota de 0.436 (regla sola)
+     y 0.624 (híbrido) a **0.662** en partituras, y de 0.431 y 0.794 a **0.913** en PianoVAM, con menos ms de
+     error (71 → 54 y 51 → 40). La configuración final gana al híbrido y a la red sola en todas las semillas.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -1368,7 +1412,7 @@ valid. `golpe_libre` sigue siendo mejor que `final` en PianoVAM y peor en partit
 | E22 | Nota muy desviada en vez de "no se tocó" (reevaluación, sin reentrenar) | **hecho** (gana la amplia; ya en el reporte) |
 | E23 | Notas repetidas: cada golpe de audio explica una sola nota escrita (reevaluación) | **hecho** (mejora en todo; ya en el reporte) |
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
-| E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **listo; por correr en Colab** |
+| E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **hecho** (se mantiene el orden; final 0.662 / 0.913) |
 
 ## Limitaciones (para el informe)
 
