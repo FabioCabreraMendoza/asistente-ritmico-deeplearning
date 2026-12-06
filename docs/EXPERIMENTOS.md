@@ -1382,7 +1382,7 @@ F1 de avisos por nota en las 9 grabaciones de test, con los detectores simulados
 4. **Siguiente paso (E27):** afinar la red con salidas reales de V2N y la CRNN (*fine-tuning*), o entrenarla desde
    cero con ellas, y comparar en valid.
 
-### E27 — Afinar la red con salidas reales (por correr en Colab con GPU)
+### E27 — Afinar la red con salidas reales
 
 Configuración: [`configs/E27_afinar_reales.yaml`](../configs/E27_afinar_reales.yaml) (entrenamiento) y
 [`configs/E27_valid.yaml`](../configs/E27_valid.yaml) (reevaluación en valid real con las estrategias de avisos).
@@ -1405,7 +1405,35 @@ de audio). Desde cero con 24 grabaciones queda por debajo (E18: con 24 grabacion
 Sumar MAESTRO simulado ayuda poco o nada al afinar. Se elige en valid real (9 grabaciones); test, una sola vez al
 final.
 
-**Resultados:** pendientes.
+**Resultados (Colab, GPU, 3 semillas; valid real: 9 grabaciones con V2N y la CRNN).** Tablas:
+[`resultados/E27_afinar_reales.md`](resultados/E27_afinar_reales.md) (entrenamiento) y
+[`resultados/E27_valid.md`](resultados/E27_valid.md) (reevaluación con las estrategias de avisos).
+
+| Red | F1 macro | Avisos red sola | Avisos final | Avisos `golpe_libre` | ms final | "de más" (final) |
+|---|---|---|---|---|---|---|
+| E20 sin afinar (192 grabaciones simuladas) | 0.605 | 0.605 | 0.781 | 0.839 | 61.4 | 0.616 |
+| `desde_cero` (24 reales) | 0.756 | 0.678 | 0.834 | 0.844 | 66.1 | 0.763 |
+| **`afinado`** (E20 + 24 reales, lr 1e-4) | **0.798** | **0.730** | **0.847** | **0.860** | **57.7** | 0.773 |
+| `afinado_mixto` (+ 24 de MAESTRO simulado) | 0.791 | 0.717 | 0.840 | 0.855 | 58.2 | 0.755 |
+
+Regla sola en valid real: 0.424 de avisos y 78.3 ms.
+
+1. **Se confirma la hipótesis: afinar es lo mejor**, y gana en las 3 semillas a las otras tres redes en avisos
+   final y `golpe_libre`. Frente a la red de E20 sin afinar, el F1 macro sube de 0.605 a 0.798 y la red sola de
+   0.605 a 0.730: la red se acostumbra a las señales reales.
+2. **Lo que más mejora es "de más"** (0.616 → 0.773 con final): justo el punto débil que E26 encontró con el video
+   real (tramos de tecla hundida sin golpe de audio). La precisión de los avisos final sube de 0.74 a 0.84.
+3. **Como se esperaba, la mejora en los avisos es menor que en la red** (final +0.066, `golpe_libre` +0.021),
+   porque las reglas de E21-E24 ya compensaban parte del cambio de dominio. `golpe_libre` sigue siendo la mejor
+   estrategia en PianoVAM (0.860).
+4. **Desde cero con 24 grabaciones reales queda por debajo de afinar** (0.756 contra 0.798 de F1 macro, y mide peor
+   los ms: 66 contra 58): lo aprendido con 192 grabaciones simuladas sirve como punto de partida (transfer
+   learning entre dominios, de simulado a real).
+5. **Sumar MAESTRO simulado al afinar no ayuda** (0.791 contra 0.798; peor en las 3 semillas): una vez que hay
+   datos reales, mezclar simulados los diluye.
+6. **Elegida:** `afinado` con `golpe_libre`. Test, una sola vez: [`configs/E27_test.yaml`](../configs/E27_test.yaml)
+   (la afinada contra la red de E20 sin afinar en las 9 grabaciones de test; celda **E27 (4/4)** del cuaderno, en
+   CPU).
 
 ## Síntesis (para el informe y la defensa)
 
@@ -1418,7 +1446,7 @@ final.
   - Once barridos registrados con commit, configuración y semillas.
 - **Datasets usados (el profesor pidió más de uno):** partituras reales de iniciación de Mutopia (D8, E15),
   interpretaciones reales de PianoVAM (MIDI; D6, D7, E09, E13) y de MAESTRO (MIDI; D9, E16). Video y audio
-  reales todavía no: faltan V2N y la CRNN.
+  reales de PianoVAM, procesados por V2N y la CRNN, desde E26.
 - **Qué se aprendió:**
   -1. (E15-E18) Datos reales en lugar de inventados: entrenar con partituras reales de iniciación sube el F1
      en obras reales de 0.641 a 0.765, y con los 112 tramos llega a 0.819 (E17). MAESTRO rinde para entrenar
@@ -1448,6 +1476,10 @@ final.
   -7. (E25, test) Todo se confirma en el conjunto que no se miró nunca: avisos por nota de 0.436 (regla sola)
      y 0.624 (híbrido) a **0.662** en partituras, y de 0.431 y 0.794 a **0.913** en PianoVAM, con menos ms de
      error (71 → 54 y 51 → 40). La configuración final gana al híbrido y a la red sola en todas las semillas.
+  -8. (E26-E27, detectores reales) Con V2N y la CRNN reales, las mismas redes bajan (final 0.913 → 0.824 en test),
+     sobre todo por avisos "de más" del video real. Afinar la red con 24 grabaciones reales la recupera: en valid
+     real, F1 macro 0.605 → 0.798 y avisos 0.839 → 0.860 con `golpe_libre`. Afinar gana a entrenar desde cero con
+     esas 24 grabaciones (0.756) y a sumar MAESTRO simulado (0.791). Los detectores quedan congelados.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -1478,8 +1510,8 @@ final.
    de juntarlo, para que la red lo use aunque el video esté sincronizado (E01 contra E10).
 3. **PianoVAM con todas las grabaciones de train** (y ext-train, que trae 8 de principiantes) usando
    `fuente: pianovam_midi` y `configs/recomendado.yaml`, con `min_pasos_aviso: 1`.
-4. **Fine-tuning (etapa 2)** solo después de tener V2N y la CRNN reales; con los detectores simulados no
-   aplica.
+4. ~~Fine-tuning (etapa 2)~~ **hecho en E27**: se afina nuestra red con salidas reales (gana a entrenarla desde
+   cero); V2N y la CRNN quedan congelados porque ya rinden lo publicado.
 5. ~~Red sola contra híbrido~~ **hecho en E19 y E20**; ~~bajar los avisos falsos de la red~~ **hecho en E21**
    (gana el promedio), y ya está en el reporte del estudiante; la demo ya usa la red de 112 tramos.
    Siguiente: confirmarlo en test. Ideas que salen de la demo: ~~avisar "muy desviada" en vez de "no se
@@ -1518,7 +1550,7 @@ final.
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
 | E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **hecho** (se mantiene el orden; final 0.662 / 0.913) |
 | E26 | **Detectores reales** (V2N y la CRNN) en test, redes de E20 sin reentrenar | **hecho** (final 0.824; golpe_libre 0.880) |
-| E27 | **Afinar** la red con salidas reales contra entrenarla desde cero (valid real) | **listo; por correr en Colab (GPU)** |
+| E27 | **Afinar** la red con salidas reales contra entrenarla desde cero (valid real) | **hecho** (gana afinar: avisos 0.860 en valid real; test por correr) |
 
 ## Limitaciones (para el informe)
 
