@@ -1332,6 +1332,19 @@ rúbrica exige los detectores reales. Lo verificado:
   Los dos rinden lo publicado (la CRNN cargó bien). **Desfase entre audio y video: 0 ms en 8 de 9 grabaciones y
   −40 ms (un paso) en la otra**: en PianoVAM no hace falta corregirlo. Coincide con lo que el simulador asumía
   (calibrado a 0.909 y 0.967, D1 y D7).
+- **En train (24 grabaciones) y valid (9), las que usa E27**: tabla en
+  [`resultados/detectores_train_valid.md`](resultados/detectores_train_valid.md).
+
+| Detector real | train (24) | valid (9) | test (9) |
+|---|---|---|---|
+| V2N, *key hold* del video | 0.918 (0.852-0.958) | 0.886 (0.838-0.943) | 0.918 |
+| CRNN, inicios del audio (±40 ms) | 0.949 (0.877-0.989) | 0.965 (0.953-0.991) | 0.969 |
+
+  El desfase entre audio y video vuelve a ser 0 ms en 32 de 33 grabaciones (−40 ms en una de valid). V2N rinde
+  algo menos en valid (0.886) que en train y test (0.918); en train vio esas grabaciones al entrenarse, así que
+  ese 0.918 no es una medida independiente. La CRNN rinde algo menos en train (0.949): dos grabaciones bajan de 0.90
+  en audio. Con 9 grabaciones por split, estas diferencias pueden ser de las grabaciones y
+  no del detector; no cambian la conclusión: los dos rinden cerca de lo publicado en los tres splits.
 
 ### E26 — Detectores reales en test
 
