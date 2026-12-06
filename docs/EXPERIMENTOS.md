@@ -1448,6 +1448,34 @@ Regla sola en valid real: 0.424 de avisos y 78.3 ms.
    (la afinada contra la red de E20 sin afinar en las 9 grabaciones de test; celda **E27 (4/4)** del cuaderno, en
    CPU).
 
+**Test (una sola vez, 9 grabaciones con detectores reales, 3 semillas; commit `e9f81f7`).** Configuración:
+[`configs/E27_test.yaml`](../configs/E27_test.yaml); tabla: [`resultados/E27_test.md`](resultados/E27_test.md).
+La red de E20 sin afinar reproduce exactamente E26.
+
+| En test (detectores reales) | E20 sin afinar (E26) | **Afinada (E27)** |
+|---|---|---|
+| F1 macro de la red | 0.685 | **0.854** |
+| Avisos: regla sola | 0.489 | 0.489 |
+| Avisos: híbrido (E11-E14) | 0.661 | 0.774 |
+| Avisos: red sola | 0.651 | 0.785 |
+| Avisos: final (`emparejado`) | 0.822 | 0.887 |
+| **Avisos: `golpe_libre`** (la elegida para PianoVAM) | 0.882 | **0.902** |
+| Final: precisión / recall | 0.77 / 0.88 | 0.87 / 0.90 |
+| Final: "de más" | 0.658 | 0.812 |
+| ms en notas desviadas (regla sola: 54.5) | 46.3 | **42.7** |
+
+1. **Se confirma en test lo elegido en valid**, en las 3 semillas: la afinada supera a la de E20 en todas las
+   medidas. Con `golpe_libre`, los avisos llegan a **0.902** (precisión 0.90, recall 0.90), contra 0.489 de la
+   regla sola.
+2. **Afinar recupera buena parte de lo que se perdió al pasar a detectores reales:** con `final`, la caída de 0.916
+   (simulados, E25, red de 192) a 0.822 (reales) se recupera hasta 0.887, unos dos tercios; con `golpe_libre`, de
+   0.927 a 0.882 y vuelve a 0.902. Lo que más se recupera es "de más" (0.658 → 0.812).
+3. **Como en valid, la mejora es mayor en la red que en los avisos** (red sola +0.134, `golpe_libre` +0.020): las
+   reglas de E21-E24 ya cubrían parte del cambio de dominio, y ahora la red también.
+4. **Resultado para entregar** (PianoVAM, detectores reales, test): red afinada con `golpe_libre`, **0.902** de F1
+   de avisos por nota y **43 ms** de error en las notas desviadas. Test ya se usó: cualquier cambio posterior se
+   compara en valid.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1492,7 +1520,9 @@ Regla sola en valid real: 0.424 de avisos y 78.3 ms.
   -8. (E26-E27, detectores reales) Con V2N y la CRNN reales, las mismas redes bajan (final 0.913 → 0.824 en test),
      sobre todo por avisos "de más" del video real. Afinar la red con 24 grabaciones reales la recupera: en valid
      real, F1 macro 0.605 → 0.798 y avisos 0.839 → 0.860 con `golpe_libre`. Afinar gana a entrenar desde cero con
-     esas 24 grabaciones (0.756) y a sumar MAESTRO simulado (0.791). Los detectores quedan congelados.
+     esas 24 grabaciones (0.756) y a sumar MAESTRO simulado (0.791). Los detectores quedan congelados. **En test**
+     (una sola vez): F1 macro 0.685 → 0.854 y avisos **0.882 → 0.902** con `golpe_libre` (final 0.822 → 0.887),
+     con 43 ms de error en las notas desviadas. Es el resultado final con detectores reales.
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El
@@ -1563,7 +1593,7 @@ Regla sola en valid real: 0.424 de avisos y 78.3 ms.
 | E24 | Avisos "de más" con respaldo del audio (reevaluación) | **hecho** (emparejado en el reporte; golpe libre para PianoVAM) |
 | E25 | **Test** (cierre del hito): cada etapa, de la regla sola al reporte final | **hecho** (se mantiene el orden; final 0.662 / 0.913) |
 | E26 | **Detectores reales** (V2N y la CRNN) en test, redes de E20 sin reentrenar | **hecho** (final 0.824; golpe_libre 0.880) |
-| E27 | **Afinar** la red con salidas reales contra entrenarla desde cero (valid real) | **hecho** (gana afinar: avisos 0.860 en valid real; test por correr) |
+| E27 | **Afinar** la red con salidas reales contra entrenarla desde cero (valid real; test al cierre) | **hecho** (gana afinar; test: avisos 0.902 con `golpe_libre`) |
 
 ## Limitaciones (para el informe)
 

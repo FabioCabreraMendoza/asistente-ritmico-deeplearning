@@ -151,9 +151,10 @@ def main(argv=None):
     print(t)
     if a.salida:
         Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
+        conjunto = "test" if any(k.startswith("test_") for k, _, _ in TABLAS[a.columnas]) else "valid"
         Path(a.salida).write_text(
             f"# {a.experimento}\n\nGenerado por `python -m asistente.resumen`. Media ± desviación "
-            f"estándar entre semillas, conjunto valid.\n\n{t}\n",
+            f"estándar entre semillas, conjunto {conjunto}.\n\n{t}\n",
             encoding="utf-8",
         )
 
