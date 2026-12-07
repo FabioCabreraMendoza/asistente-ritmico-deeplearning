@@ -7,4 +7,5 @@ piano_transcription_inference==0.0.6
 pretty_midi>=0.2.10
 librosa>=0.10
 opencv-python-headless>=4.9
+matplotlib>=3.7          # figuras de scripts/demo_propia.py (en Colab ya viene)
 huggingface_hub>=0.24
