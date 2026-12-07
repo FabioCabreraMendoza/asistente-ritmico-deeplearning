@@ -1,6 +1,7 @@
 """Demo con grabación propia: alinear relojes y sacar los errores reales del MIDI del teclado (sin detectores)."""
 
 import numpy as np
+import pytest
 
 from asistente.constantes import AGREGADA, CORRECTA, OMITIDA
 from asistente.demo import correr_notas, eventos_reales, mejor_corrimiento, partitura_en_segundos, posicion_tecla
@@ -69,7 +70,7 @@ def test_mejor_corrimiento_encuentra_el_desfase():
 
 
 def test_partitura_en_segundos_minueto(tmp_path):
-    import pretty_midi
+    pretty_midi = pytest.importorskip("pretty_midi")
 
     pm = pretty_midi.PrettyMIDI(initial_tempo=120)
     pm.time_signature_changes.append(pretty_midi.TimeSignature(3, 4, 0))
