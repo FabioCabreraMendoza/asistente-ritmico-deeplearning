@@ -15,13 +15,14 @@ trae). Las grabaciones no se suben al repositorio.
 ## Demo en vivo
 
 ```bash
-pip install -r requirements.txt && pip install -e .
-pip uninstall -y opencv-python-headless && pip install mido python-rtmidi sounddevice opencv-python
+pip install -e . pretty_midi mido python-rtmidi sounddevice opencv-python
 python scripts/demo_vivo.py --listar
 python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72
 ```
 
-Para mostrar la red en lugar de la regla: `--modelo <carpeta de la red demo_midi>` (config.yaml + modelo_*.pt).
+Python 3.10 a 3.12 (con 3.13 puede no haber `python-rtmidi` precompilado). Sin teclado, para probar:
+`--simular <un MIDI tocado> --rapido 3`. Si todas las notas salen "tarde" por una cantidad parecida, el clic suena
+con retraso: subir `--adelanto-clic` (en ms). Para mostrar la red en lugar de la regla (requiere `pip install torch`): `--modelo <carpeta de la red demo_midi>` (config.yaml + modelo_*.pt).
 
 1. El asistente toca un compás de cuenta con su metrónomo y empieza el compás 1.
 2. La ventana muestra la partitura avanzando (gris), lo tocado (oscuro) y los avisos (círculos): rojo = no se tocó,

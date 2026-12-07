@@ -6,9 +6,8 @@ que la red de `configs/demo_midi.yaml` (valid: 0.802 contra 0.770, docs/EXPERIME
 La red es bidireccional: mira 2 s completos antes de decidir, por eso el retraso (la regla usa el mismo esquema).
 
 En la computadora con el teclado conectado por USB (Windows, Mac o Linux):
-  pip install -r requirements.txt && pip install -e .
-  pip uninstall -y opencv-python-headless && pip install mido python-rtmidi sounddevice opencv-python
-  (la versión "headless" de OpenCV no abre ventanas; la GPU no hace falta: la red procesa 2 s por segundo en CPU)
+  pip install -e . pretty_midi mido python-rtmidi sounddevice opencv-python      (Python 3.10 a 3.12)
+  (no hace falta requirements.txt ni GPU; para --modelo, además: pip install torch)
   python scripts/demo_vivo.py --listar                     # puertos MIDI disponibles
   python scripts/demo_vivo.py --partitura <minueto.mid> --bpm 72      # [--modelo <carpeta de la red demo_midi>]
 
@@ -92,9 +91,12 @@ def simular_puerto(ruta, tocado: Tocado, reloj: Reloj):
     threading.Thread(target=correr, daemon=True).start()
 
 
-def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float):
-    """Clic en cada negra (más agudo en el primer tiempo), desde la cuenta hasta el final."""
+def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float, adelanto_s: float = 0.0):
+    """Clic en cada negra (más agudo en el primer tiempo), desde la cuenta hasta el final. `adelanto_s`: se lanza
+    antes para compensar el retraso de la salida de audio (en Windows puede ser de 50 a 150 ms)."""
     import sounddevice as sd
+
+    sd.default.latency = "low"
 
     sr = 44100
     t = np.arange(int(0.03 * sr)) / sr
@@ -104,7 +106,7 @@ def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float):
     def correr():
         k = int(np.floor(reloj.ahora() / s_pulso)) + 1
         while k * s_pulso < fin_s:
-            while reloj.ahora() < k * s_pulso:
+            while reloj.ahora() < k * s_pulso - adelanto_s:
                 time.sleep(0.001)
             sd.play(clic[1500 if k % pulsos == 0 else 1000], sr)
             k += 1
@@ -168,6 +170,7 @@ def main(argv=None):
     ap.add_argument("--rapido", type=float, default=1.0, help="acelerar el tiempo (solo con --simular)")
     ap.add_argument("--sin-ventana", action="store_true")
     ap.add_argument("--sin-clic", action="store_true")
+    ap.add_argument("--adelanto-clic", type=float, default=0.0, help="ms: si todo sale 'tarde' parejo, subirlo")
     a = ap.parse_args(argv)
     if a.listar:
         import mido
@@ -199,7 +202,9 @@ def main(argv=None):
     reloj = Reloj(a.compases_cuenta * s_compas, a.rapido)
     puerto = simular_puerto(a.simular, tocado, reloj) if a.simular else escuchar_puerto(a.puerto, tocado, reloj)
     if not a.sin_clic:
-        metronomo(reloj, a.bpm, int(round(s_compas * a.bpm / 60.0)), fin_s)  # negras por compás
+        metronomo(
+            reloj, a.bpm, int(round(s_compas * a.bpm / 60.0)), fin_s, a.adelanto_clic / 1000.0
+        )  # negras por compás
     print(f"{part['compas_txt']} a {a.bpm:g} negras por minuto, {fin_s:.0f} s. Empieza después de "
           f"{a.compases_cuenta} compás(es) de cuenta.")  # fmt: skip
 
@@ -209,7 +214,7 @@ def main(argv=None):
         nuevos = vivo.actualizar(tocado.notas(t), t)
         avisos += nuevos
         for x in nuevos:
-            print(f"[{t:6.1f} s] compás {x.compas}, tiempo {x.tiempo:g}: {x.texto()}  (retraso {t - x.t_s:.1f} s)")
+            print(f"[{t:6.1f} s] compás {x.compas}, {x.texto()}  (retraso {t - x.t_s:.1f} s)")
         if not a.sin_ventana:
             import cv2
 
