@@ -1,0 +1,43 @@
+# Demostración del asistente
+
+Dos demos con un integrante tocando el **Minueto en Sol** (BWV Anh. 114, Mutopia `anna-magdalena-04`, dominio
+público). Tocar la versión de Mutopia: de corrido, 32 compases, **sin repeticiones y sin adornos** (su MIDI no los
+trae). Las grabaciones no se suben al repositorio.
+
+| | Demo grabada (`scripts/demo_propia.py`) | Demo en vivo (`scripts/demo_vivo.py`) |
+|---|---|---|
+| Entradas | Video (webcam cenital) por **V2N** y audio por la **CRNN**, más la partitura: el sistema completo | El **MIDI del teclado** por USB en lugar de video y audio, más la partitura: **simplificación** |
+| Red | La afinada de E27 (detectores reales) | La de `configs/demo_midi.yaml` (entrenada con entradas limpias, como las del MIDI) |
+| Cuándo se ven los avisos | Al terminar: reporte, figura y clip con los avisos sobre el video | Mientras se toca, con 2 a 3 s de retraso |
+| Dónde corre | Colab con GPU (celdas al final del cuaderno) | La computadora con el teclado (la red corre en CPU) |
+| Qué demuestra | Que el diseño completo funciona con un pianista real | Cómo lo vería el estudiante al practicar |
+
+## Demo en vivo
+
+```bash
+pip install -r requirements.txt && pip install -e .
+pip uninstall -y opencv-python-headless && pip install mido python-rtmidi sounddevice opencv-python
+python scripts/demo_vivo.py --listar
+python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72 --modelo <carpeta de la red demo_midi>
+```
+
+1. El asistente toca un compás de cuenta con su metrónomo y empieza el compás 1.
+2. La ventana muestra la partitura avanzando (gris), lo tocado (oscuro) y los avisos (círculos): rojo = no se tocó,
+   naranja = de más, azul = tarde, morado = antes. Abajo, los últimos avisos con compás y tiempo.
+3. Al terminar, el reporte completo queda en la terminal y en `demo_vivo/reporte.md`, y lo tocado en
+   `demo_vivo/tocado.mid`.
+
+**Por qué hay retraso:** la red es bidireccional. Como un profesor que escucha la frase completa antes de
+corregir, decide sobre ventanas de 2 s, que se cierran cada 1 s. Para avisar nota por nota haría falta una red que
+solo mire el pasado (E02: GRU causal, 0.677 contra 0.714) y entrenarla de nuevo.
+
+**Qué decir en la defensa:** en vivo, el video y el audio se reemplazan por el MIDI del teclado, porque V2N y la CRNN
+también miran hacia adelante y la CRNN trabaja con trozos de 10 s. El resultado del proyecto con video y audio
+reales es el de E27 (avisos 0.902 en test); la demo grabada muestra ese sistema completo.
+
+## Demo grabada
+
+Ver las celdas "Demo con grabación propia" del cuaderno de Colab: encuadre (las 4 esquinas del teclado), prueba de
+los detectores con 15 s y reporte de la toma final. La webcam va arriba, mirando hacia abajo, con todo el teclado
+horizontal, como en PianoVAM. Se graba a la vez el MIDI del teclado: es la respuesta exacta de lo que se tocó y
+permite contar cuántos errores encontró el asistente.

@@ -86,3 +86,32 @@ def test_partitura_en_segundos_minueto(tmp_path):
 def test_posicion_tecla():
     assert posicion_tecla(0) == 0.5 / 52 and posicion_tecla(87) == 51.5 / 52
     assert posicion_tecla(39 + 1) > posicion_tecla(39) and posicion_tecla(1) == 1 / 52  # Do4 < Do#4; La#0
+
+
+def test_en_vivo_entrega_lo_mismo_que_el_reporte_final():
+    """Ventana por ventana, con la regla: los avisos que se entregan en vivo son los del reporte completo, que a su
+    vez es el reporte fuera de línea con las mismas entradas."""
+    from asistente.demo import EnVivo, entradas_desde_midi
+    from asistente.reporte import reporte_hibrido
+
+    part = _escala_larga()
+    toc, _ = simular_interpretacion(part, np.random.default_rng(2), 0.08, 0.08, 0.15, (60, 300), 20.0)
+    v = EnVivo(part, bpm=120.0, compas=4, predecir_ventana=None, min_pasos=3)
+    entregados, retrasos = [], []
+    for t in np.arange(-1.0, v.T * v.paso, 0.1):
+        vis = toc[toc[:, 1] <= t].copy()
+        vis[:, 2] = np.minimum(vis[:, 2], max(t, 0.0))
+        for a in v.actualizar(vis, t):
+            entregados.append(a)
+            retrasos.append(t - a.t_s)
+    entregados += v.terminar(toc)
+    final = v.reporte_completo()
+    clave = lambda lista: sorted((a.tipo, a.tecla, a.paso) for a in lista)  # noqa: E731
+    assert clave(entregados) == clave(final) and len(final) > 10
+    assert max(retrasos) < 3.0  # ventana de 2 s + 1 s de salto
+    V, A = entradas_desde_midi(toc, v.T)
+    X = np.concatenate([V, A, v.S], axis=1)
+    from asistente.linea_base import predecir_regla
+
+    fuera = reporte_hibrido(predecir_regla(X, ancla="partitura")[0], X, 120.0, 4, min_pasos=3, ms="regla")
+    assert clave(fuera) == clave(final)

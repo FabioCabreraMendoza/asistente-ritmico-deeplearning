@@ -138,3 +138,135 @@ def posicion_tecla(k: int) -> float:
     if k in blancas:
         return (blancas.index(k) + 0.5) / len(blancas)
     return (blancas.index(k - 1) + 1.0) / len(blancas)  # negra: en la unión de las dos blancas vecinas
+
+
+# --------------------------------------------------------------------------------- en vivo (MIDI del teclado)
+def entradas_desde_midi(tocadas: np.ndarray, T: int, paso_s: float = 0.04, semilla: int = 0):
+    """Video y audio "perfectos" a partir del MIDI del teclado: el mismo simulador con el que se entrenó la red de
+    la demo (`sintetico.detectores_simples`, `configs/demo_midi.yaml`). Se saltan V2N y la CRNN."""
+    from .sintetico import detectores_simples
+
+    return detectores_simples(tocadas, T, paso_s, np.random.default_rng(semilla))
+
+
+class EnVivo:
+    """Procesa la interpretación a medida que llega, ventana por ventana, como `entrenamiento.predecir_grabacion`.
+
+    Cada `salto` pasos (1 s) se cierra una ventana de `ventana` pasos (2 s) y la red la predice. Un paso ya no
+    cambia cuando le llegaron todas sus ventanas: es "firme". Los avisos se calculan con el mismo reporte que fuera
+    de línea (`reporte.reporte_hibrido`) sobre la parte firme y se entregan una sola vez, con `margen` pasos de
+    resguardo (el emparejamiento con el audio busca hasta 320 ms alrededor). Retraso típico: 2 a 3 s.
+
+    predecir_ventana: X (ventana, 264) -> (prob (ventana, 88, 4), dev (ventana, 88) en 100 ms), o None para usar la
+    regla sola (sin red).
+    """
+
+    def __init__(self, partitura_s, bpm: float, compas: int, predecir_ventana=None, ventana: int = 50,
+                 salto: int = 25, paso_s: float = 0.04, margen: int = 10, min_pasos: int = 1, tol_ms: float = 50.0,
+                 agregadas: str = "emparejado", ms: str = "promedio"):  # fmt: skip
+        self.part = np.asarray(partitura_s, np.float64).reshape(-1, 3)
+        self.T = int(np.ceil(self.part[:, 2].max() / paso_s)) + int(2.0 / paso_s)  # 2 s después de la última nota
+        self.T += (-(self.T - ventana)) % salto  # que la última ventana termine justo en T
+        self.S, _ = notas_a_roll(self.part, self.T, paso_s)
+        self.bpm, self.compas, self.paso, self.W, self.H = bpm, compas, paso_s, ventana, salto
+        self.pred, self.margen, self.min_pasos, self.tol, self.agregadas = (
+            predecir_ventana,
+            margen,
+            min_pasos,
+            tol_ms,
+            agregadas,
+        )
+        self.ms = ms if predecir_ventana is not None else "regla"
+        self.X = np.zeros((self.T, 3 * N_TECLAS), np.float32)
+        self.X[:, 2 * N_TECLAS :] = self.S
+        self.prob = np.zeros((self.T, N_TECLAS, 4), np.float32)
+        self.dev = np.zeros((self.T, N_TECLAS), np.float32)
+        self.cuenta = np.zeros((self.T, 1), np.float32)
+        self.siguiente = 0  # inicio de la próxima ventana por procesar
+        self.entregados: set = set()
+
+    @property
+    def firme(self) -> int:
+        """Pasos que ya no van a cambiar: todos los anteriores al inicio de la próxima ventana."""
+        return self.T if self.siguiente + self.W > self.T else self.siguiente
+
+    def actualizar(self, tocadas: np.ndarray, t_s: float) -> list:
+        """Lo tocado hasta ahora (notas en segundos desde el compás 1; las que siguen sonando, con fin = t_s) y la
+        hora actual. Procesa las ventanas que ya terminaron y devuelve los avisos nuevos."""
+        paso_ahora = int(t_s / self.paso)
+        nuevas = False
+        while self.siguiente + self.W <= min(paso_ahora, self.T):
+            s, e = self.siguiente, self.siguiente + self.W
+            V, A = entradas_desde_midi(tocadas, self.T, self.paso)
+            self.X[s:e, :N_TECLAS], self.X[s:e, N_TECLAS : 2 * N_TECLAS] = V[s:e], A[s:e]
+            if self.pred is not None:
+                p, d = self.pred(self.X[s:e])
+                self.prob[s:e] += p
+                self.dev[s:e] += d
+                self.cuenta[s:e] += 1
+            self.siguiente += self.H
+            nuevas = True
+        return self._avisos(final=False) if nuevas else []
+
+    def terminar(self, tocadas: np.ndarray) -> list:
+        """Procesa lo que falta y devuelve los avisos que no se habían entregado."""
+        self.actualizar(tocadas, self.T * self.paso + 1.0)
+        return self._avisos(final=True)
+
+    def reporte_completo(self) -> list:
+        """Todos los avisos de la interpretación, como el reporte fuera de línea."""
+        return self._calcular(self.firme)
+
+    def _calcular(self, n: int) -> list:
+        from .linea_base import predecir_regla
+        from .reporte import reporte_hibrido
+
+        if n <= 0:
+            return []
+        X = self.X[:n]
+        if self.pred is None:
+            estado, dev_red = predecir_regla(X, self.paso, ancla="partitura")[0], None
+        else:
+            c = np.maximum(self.cuenta[:n], 1)
+            estado, dev_red = (self.prob[:n] / c[:, :, None]).argmax(-1), self.dev[:n] / c
+        return reporte_hibrido(estado, X, self.bpm, self.compas, self.paso, self.tol, self.min_pasos,
+                               dev_red=dev_red, ms=self.ms, agregadas=self.agregadas)  # fmt: skip
+
+    def _avisos(self, final: bool) -> list:
+        n = self.firme
+        limite = n if final else n - self.margen
+        nuevos = []
+        for a in self._calcular(n):
+            clave = (a.tipo, a.tecla, a.paso)
+            if a.paso < limite and clave not in self.entregados:
+                self.entregados.add(clave)
+                nuevos.append(a)
+        return nuevos
+
+
+def predictor_de_ventana(carpeta: str):
+    """Red guardada (config.yaml + modelo_*.pt) -> (cfg, f(X ventana) -> (prob, dev)) para `EnVivo`."""
+    import glob
+    from pathlib import Path
+
+    import torch
+
+    from . import config as C
+    from .entrenamiento import elegir_dispositivo
+    from .modelo import AsistenteRitmo
+
+    cfg = C.cargar(Path(carpeta) / "config.yaml", {})
+    pesos = sorted(glob.glob(str(Path(carpeta) / "modelo_*.pt")))
+    if not pesos:
+        raise FileNotFoundError(f"No hay pesos (modelo_*.pt) en {carpeta}")
+    device = elegir_dispositivo(cfg.entrenamiento.dispositivo)
+    modelo = AsistenteRitmo(cfg.modelo)
+    modelo.load_state_dict(torch.load(pesos[-1], map_location=device))
+    modelo.to(device).eval()
+
+    def f(X):
+        with torch.no_grad():
+            lg, dv = modelo(torch.from_numpy(np.ascontiguousarray(X[None])).to(device))
+            return lg.softmax(-1)[0].cpu().numpy(), modelo.desviacion(dv)[0].cpu().numpy()
+
+    return cfg, f
