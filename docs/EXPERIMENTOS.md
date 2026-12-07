@@ -1476,6 +1476,43 @@ La red de E20 sin afinar reproduce exactamente E26.
    de avisos por nota y **43 ms** de error en las notas desviadas. Test ya se usó: cualquier cambio posterior se
    compara en valid.
 
+### Demo en vivo: red para las entradas del MIDI del teclado (7/12)
+
+Configuración: [`configs/demo_midi.yaml`](../configs/demo_midi.yaml) (entrenamiento) y
+[`configs/demo_midi_valid.yaml`](../configs/demo_midi_valid.yaml) (avisos). Tabla:
+[`resultados/demo_midi.md`](resultados/demo_midi.md). Guía: [`DEMO.md`](DEMO.md).
+
+**Para qué.** En la demo en vivo (`scripts/demo_vivo.py`), el video y el audio se reemplazan por el MIDI del teclado
+(USB): V2N y la CRNN también miran hacia adelante y no sirven para avisar mientras se toca. Esas entradas son casi
+perfectas, como el simulador del cuaderno original (`datos.detector: simple`), y ninguna red entrenada hasta ahora
+las vio. Se entrenó una igual a la de E19 (partituras, 112 tramos, perfil mixto) con ese simulador y sin desfase
+audio-video. **Es un modelo para la demo, no un resultado del proyecto.**
+
+**Resultados (CPU, 3 semillas, valid: 16 tramos de obras no vistas, perfil niño).**
+
+| | F1 macro | Avisos | Precisión / recall | No tocada / de más / tarde / antes | ms en desviadas |
+|---|---|---|---|---|---|
+| regla sola | 0.778 | 0.626 | 0.68 / 0.58 | 0.557 / 0.818 / 0.550 / 0.576 | 41.8 |
+| **regla + posprocesado de E22-E24** | 0.778 | **0.802** | 0.94 / 0.70 | 0.788 / 0.972 / 0.724 / 0.750 | 42.0 |
+| red + ms de la regla (híbrido) | 0.929 ± 0.002 | 0.754 ± 0.003 | 0.90 / 0.65 | 0.701 / 0.937 / 0.688 / 0.712 | 41.8 |
+| red sola | 0.929 ± 0.002 | 0.699 ± 0.009 | 0.80 / 0.62 | 0.701 / 0.937 / 0.601 / 0.615 | 45.0 |
+| red + posprocesado (final, el del reporte) | 0.929 ± 0.002 | 0.770 ± 0.003 | 0.90 / 0.67 | 0.761 / 0.948 / 0.689 / 0.722 | **38.9** |
+
+1. **La hipótesis se cumple a medias.** La red gana con claridad celda por celda (F1 macro 0.929 contra 0.778;
+   omitidas 0.84 contra 0.59), pero **en los avisos gana la regla con el mismo posprocesado** (0.802 contra 0.770),
+   en las 3 semillas y en los cuatro tipos de aviso. La red solo mide un poco mejor los ms (39 contra 42).
+2. **Por qué:** con entradas perfectas, el problema se reduce a emparejar lo tocado con lo escrito, y eso es justo lo
+   que hace el posprocesado de E22-E24 con el golpe de audio. La red aporta cuando las entradas tienen errores: con
+   detectores calibrados (E25, partituras: regla 0.436, final 0.662) y con V2N y la CRNN reales (E27: regla 0.489,
+   red afinada 0.902).
+3. **En vivo** (Minueto simulado, perfil niño, 10 tomas; errores reales sacados del MIDI con
+   `demo.eventos_reales`): regla 0.910 y red 0.903 de F1 de avisos; los avisos que llegan en vivo son exactamente
+   los del reporte completo; retraso mediano 1.9 s (90 % por debajo de 2.3 s). El Minueto está en el train de
+   partituras: la red vio esa partitura (con estudiantes simulados).
+4. **Decisión:** la demo en vivo usa por defecto la regla con el posprocesado (`--modelo regla`); la red se puede
+   mostrar con `--modelo`. Para la defensa, el mensaje es el punto 2: con MIDI perfecto basta una regla; la red hace
+   falta con video y audio reales.
+
 ## Síntesis (para el informe y la defensa)
 
 - **Qué se construyó además del notebook:**
@@ -1523,6 +1560,9 @@ La red de E20 sin afinar reproduce exactamente E26.
      esas 24 grabaciones (0.756) y a sumar MAESTRO simulado (0.791). Los detectores quedan congelados. **En test**
      (una sola vez): F1 macro 0.685 → 0.854 y avisos **0.882 → 0.902** con `golpe_libre` (final 0.822 → 0.887),
      con 43 ms de error en las notas desviadas. Es el resultado final con detectores reales.
+  -9. (Demo en vivo, 7/12) Con las entradas perfectas del MIDI del teclado, una regla con el posprocesado de E22-E24
+     da mejores avisos que una red entrenada para esas entradas (0.802 contra 0.770 en valid). La red hace falta
+     cuando las entradas tienen errores, como las de V2N y la CRNN (E27: 0.489 de la regla contra 0.902).
   0. (E11-E14) Aprender el juicio y medir lo medible: la red decide el estado de cada nota y una medición
      explícita en el inicio escrito da los ms. Es la mayor mejora de la bitácora, y se mantiene en el perfil
      niño (E12) y con notas reales de PianoVAM (E13), donde da el mejor F1 de avisos y los menores ms. El

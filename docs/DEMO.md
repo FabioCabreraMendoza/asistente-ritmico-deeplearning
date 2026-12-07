@@ -7,7 +7,7 @@ trae). Las grabaciones no se suben al repositorio.
 | | Demo grabada (`scripts/demo_propia.py`) | Demo en vivo (`scripts/demo_vivo.py`) |
 |---|---|---|
 | Entradas | Video (webcam cenital) por **V2N** y audio por la **CRNN**, más la partitura: el sistema completo | El **MIDI del teclado** por USB en lugar de video y audio, más la partitura: **simplificación** |
-| Red | La afinada de E27 (detectores reales) | La de `configs/demo_midi.yaml` (entrenada con entradas limpias, como las del MIDI) |
+| Red | La afinada de E27 (detectores reales) | Por defecto ninguna: la regla con el posprocesado de E22-E24, que en valid da mejores avisos con entradas limpias (0.802 contra 0.770 de la red de `configs/demo_midi.yaml`) |
 | Cuándo se ven los avisos | Al terminar: reporte, figura y clip con los avisos sobre el video | Mientras se toca, con 2 a 3 s de retraso |
 | Dónde corre | Colab con GPU (celdas al final del cuaderno) | La computadora con el teclado (la red corre en CPU) |
 | Qué demuestra | Que el diseño completo funciona con un pianista real | Cómo lo vería el estudiante al practicar |
@@ -18,8 +18,10 @@ trae). Las grabaciones no se suben al repositorio.
 pip install -r requirements.txt && pip install -e .
 pip uninstall -y opencv-python-headless && pip install mido python-rtmidi sounddevice opencv-python
 python scripts/demo_vivo.py --listar
-python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72 --modelo <carpeta de la red demo_midi>
+python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72
 ```
+
+Para mostrar la red en lugar de la regla: `--modelo <carpeta de la red demo_midi>` (config.yaml + modelo_*.pt).
 
 1. El asistente toca un compás de cuenta con su metrónomo y empieza el compás 1.
 2. La ventana muestra la partitura avanzando (gris), lo tocado (oscuro) y los avisos (círculos): rojo = no se tocó,
@@ -27,13 +29,16 @@ python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72 --
 3. Al terminar, el reporte completo queda en la terminal y en `demo_vivo/reporte.md`, y lo tocado en
    `demo_vivo/tocado.mid`.
 
-**Por qué hay retraso:** la red es bidireccional. Como un profesor que escucha la frase completa antes de
-corregir, decide sobre ventanas de 2 s, que se cierran cada 1 s. Para avisar nota por nota haría falta una red que
+**Por qué hay retraso:** el asistente decide sobre ventanas de 2 s que se cierran cada 1 s, las de la red
+bidireccional (la regla usa el mismo esquema, para que las dos se vean igual). Como un profesor que escucha la frase
+completa antes de corregir. Para avisar nota por nota haría falta una red que
 solo mire el pasado (E02: GRU causal, 0.677 contra 0.714) y entrenarla de nuevo.
 
 **Qué decir en la defensa:** en vivo, el video y el audio se reemplazan por el MIDI del teclado, porque V2N y la CRNN
-también miran hacia adelante y la CRNN trabaja con trozos de 10 s. El resultado del proyecto con video y audio
-reales es el de E27 (avisos 0.902 en test); la demo grabada muestra ese sistema completo.
+también miran hacia adelante y la CRNN trabaja con trozos de 10 s. Con el MIDI, las entradas son perfectas y una regla
+ya basta: en valid da mejores avisos que una red entrenada para eso (0.802 contra 0.770). La red hace falta cuando
+las entradas tienen errores, como las de la cámara y el micrófono: con V2N y la CRNN reales, la regla da 0.489 y la
+red afinada 0.902 (E27, test). La demo grabada muestra ese sistema completo. Detalle en `EXPERIMENTOS.md`.
 
 ## Demo grabada
 

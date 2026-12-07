@@ -1,15 +1,16 @@
 """Demo en vivo: el estudiante toca con el metrónomo del asistente y los avisos aparecen con 2 a 3 s de retraso.
 
 Simplificación (declararla en la defensa): las entradas de video y audio salen del MIDI del teclado por USB, no de
-V2N y la CRNN. La red es la de `configs/demo_midi.yaml`, entrenada con entradas así de limpias. La red es
-bidireccional: mira 2 s completos antes de decidir, por eso el retraso.
+V2N y la CRNN. Con entradas así de limpias, la regla con el posprocesado de E22-E24 (por defecto) da mejores avisos
+que la red de `configs/demo_midi.yaml` (valid: 0.802 contra 0.770, docs/EXPERIMENTOS.md); --modelo muestra la red.
+La red es bidireccional: mira 2 s completos antes de decidir, por eso el retraso (la regla usa el mismo esquema).
 
 En la computadora con el teclado conectado por USB (Windows, Mac o Linux):
   pip install -r requirements.txt && pip install -e .
   pip uninstall -y opencv-python-headless && pip install mido python-rtmidi sounddevice opencv-python
   (la versión "headless" de OpenCV no abre ventanas; la GPU no hace falta: la red procesa 2 s por segundo en CPU)
   python scripts/demo_vivo.py --listar                     # puertos MIDI disponibles
-  python scripts/demo_vivo.py --partitura <minueto.mid> --bpm 72 --modelo <carpeta de la red demo_midi>
+  python scripts/demo_vivo.py --partitura <minueto.mid> --bpm 72      # [--modelo <carpeta de la red demo_midi>]
 
 Sin teclado (para probar): --simular toma.mid reproduce un MIDI grabado como si se tocara en vivo (su 0 s = el
 compás 1); --rapido 10 lo acelera; --sin-ventana escribe los avisos en la terminal; --sin-clic sin metrónomo.

@@ -1,0 +1,20 @@
+experimento: demo_midi_valid
+split: valid
+pregunta: >
+  La red de la demo en vivo (configs/demo_midi.yaml, entradas limpias del MIDI) le gana a la regla en F1 macro
+  (0.929 contra 0.778 en valid). Con el posprocesado del reporte (E21-E24), ¿le gana también en los avisos que ve
+  el estudiante? La demo puede correr con la red o con la regla sola (--modelo regla), y la regla con el mismo
+  posprocesado es la comparación justa.
+hipotesis: >
+  Sí: la red decide mejor qué pasó con cada nota (omitidas 0.84 contra 0.59 de F1 por celda), y el posprocesado
+  ayuda a las dos por igual. Puede que la regla con posprocesado quede cerca: con entradas limpias, medir los ms
+  en el golpe de audio ya es casi exacto (la regla mide 42 ms contra 45 de la red).
+modelos:
+  - demo_midi/midi_112  # valid: 16 tramos de obras no vistas, perfil niño, entradas como las del MIDI
+estrategias:
+  regla: {estado: regla}
+  regla_final: {estado: regla, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}
+  hibrido: {modo: regla}
+  red: {modo: red}
+  final: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}
+  golpe_libre: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: golpe_libre}
