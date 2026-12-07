@@ -8,7 +8,8 @@ La red es bidireccional: mira 2 s completos antes de decidir, por eso el retraso
 En la computadora con el teclado conectado por USB (Windows, Mac o Linux):
   pip install -e . pretty_midi mido python-rtmidi sounddevice opencv-python      (Python 3.10 a 3.12)
   (no hace falta requirements.txt ni GPU; para --modelo, además: pip install torch)
-  python scripts/demo_vivo.py --listar                     # puertos MIDI disponibles
+  python scripts/demo_vivo.py --listar                     # puertos MIDI y salidas de audio
+  (con ASIO4ALL en Windows, --asio usa ASIO para el metrónomo: menos retraso del clic)
   python scripts/demo_vivo.py --partitura <minueto.mid> --bpm 72      # [--modelo <carpeta de la red demo_midi>]
 
 Sin teclado (para probar): --simular toma.mid reproduce un MIDI grabado como si se tocara en vivo (su 0 s = el
@@ -109,17 +110,48 @@ def pista_metronomo(bpm: float, pulsos: int, cuenta_s: float, fin_s: float, rapi
     return audio, sr
 
 
-def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float, adelanto_s: float = 0.0):
+def salidas_audio(asio: bool = False):
+    """Salidas de audio (índice, nombre, sistema). Con `asio`, carga el PortAudio con ASIO (Windows, p. ej. ASIO4ALL):
+    sounddevice lo hace si SD_ENABLE_ASIO existe antes de importarlo."""
+    import os
+
+    if asio:
+        os.environ["SD_ENABLE_ASIO"] = "1"
+    import sounddevice as sd
+
+    apis = sd.query_hostapis()
+    return sd, [(i, d["name"], apis[d["hostapi"]]["name"]) for i, d in enumerate(sd.query_devices())
+                if d["max_output_channels"] > 0]  # fmt: skip
+
+
+def elegir_salida(salidas, pedido: str | None, asio: bool):
+    """`pedido`: índice o parte del nombre. Sin pedido: con `asio`, la primera salida ASIO; si no, la del sistema."""
+    if pedido is not None:
+        for i, nombre, api in salidas:
+            if pedido == str(i) or pedido.lower() in nombre.lower():
+                return i, f"{nombre} ({api})"
+        raise SystemExit(f"No hay una salida de audio '{pedido}'. Ver --listar.")
+    if asio:
+        for i, nombre, api in salidas:
+            if "asio" in api.lower():
+                return i, f"{nombre} ({api})"
+        raise SystemExit("No se encontró ninguna salida ASIO. ¿Está instalado ASIO4ALL? Ver --listar --asio.")
+    return None, "la del sistema"
+
+
+def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float, adelanto_s: float = 0.0, audio_dev=None, asio=False):
     """Toca la pista completa de clics de una vez y arranca el reloj cuando suena el primer clic de la cuenta.
 
     Un solo audio (y no un `sd.play` por clic) evita que se pierda el primer clic y que cada clic llegue con un
     retraso distinto. El retraso de la salida de audio que informa el sistema se descuenta solo; `adelanto_s`
     corrige lo que falte (si todo sale "tarde" parejo)."""
-    import sounddevice as sd
-
+    sd, salidas = salidas_audio(asio)
+    dev, nombre = elegir_salida(salidas, audio_dev, asio)
     sd.default.latency = "low"
-    audio, sr = pista_metronomo(bpm, pulsos, reloj.cuenta, fin_s, reloj.rapido, 44100)
-    sd.play(audio, sr)
+    sr = int(sd.query_devices(dev, "output")["default_samplerate"])  # ASIO solo acepta la tasa del dispositivo
+    audio, sr = pista_metronomo(bpm, pulsos, reloj.cuenta, fin_s, reloj.rapido, sr)
+    print(f"metrónomo por: {nombre}")
+    sd.play(audio, sr, device=dev)
     t_play = time.perf_counter()
     try:
         latencia = float(sd.get_stream().latency)
@@ -193,7 +225,9 @@ def dibujar(part, tocadas, avisos, t, bpm_negra, pulsos, s_compas, ultimos, fina
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--listar", action="store_true", help="listar los puertos MIDI y salir")
+    ap.add_argument("--listar", action="store_true", help="listar los puertos MIDI y las salidas de audio y salir")
+    ap.add_argument("--audio", help="salida de audio del metrónomo: número o parte del nombre (ver --listar)")
+    ap.add_argument("--asio", action="store_true", help="usar ASIO (Windows, p. ej. ASIO4ALL) para menos retraso")
     ap.add_argument("--partitura", help="MIDI de la partitura")
     ap.add_argument("--bpm", type=float, default=72.0, help="negras por minuto del metrónomo")
     ap.add_argument("--modelo", default="regla", help='carpeta de la red de configs/demo_midi.yaml, o "regla"')
@@ -210,7 +244,11 @@ def main(argv=None):
     if a.listar:
         import mido
 
-        print("\n".join(mido.get_input_names()) or "(ninguno)")
+        print("Puertos MIDI:\n  " + ("\n  ".join(mido.get_input_names()) or "(ninguno)"))
+        _, salidas = salidas_audio(a.asio)
+        print("Salidas de audio (para --audio):")
+        for i, nombre, api in salidas:
+            print(f"  {i:3d}  {nombre}  [{api}]")
         return
     if not a.partitura:
         ap.error("falta --partitura")
@@ -237,7 +275,7 @@ def main(argv=None):
     reloj = Reloj(a.compases_cuenta * s_compas, a.rapido)
     puerto = simular_puerto(a.simular, tocado, reloj) if a.simular else escuchar_puerto(a.puerto, tocado, reloj)
     pulsos = int(round(s_compas * a.bpm / 60.0))  # negras por compás
-    sd = None if a.sin_clic else metronomo(reloj, a.bpm, pulsos, fin_s, a.adelanto_clic / 1000.0)
+    sd = None if a.sin_clic else metronomo(reloj, a.bpm, pulsos, fin_s, a.adelanto_clic / 1000.0, a.audio, a.asio)
     if sd is None:
         reloj.arrancar()
     print(f"{part['compas_txt']} a {a.bpm:g} negras por minuto, {fin_s:.0f} s. Empieza después de "
