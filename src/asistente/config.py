@@ -105,6 +105,9 @@ class Entrenamiento:
     programador: str = "ninguno"  # ninguno | coseno
     recorte_grad: float = 1.0
     dispositivo: str = "auto"
+    # Afinar (E27): partir de los pesos de una red ya entrenada (carpeta con modelo_*.pt, relativa a la carpeta de
+    # resultados si no es absoluta; "{semilla}" se reemplaza por la semilla). "" = desde cero.
+    inicializar: str = ""
 
 
 @dataclass
@@ -134,6 +137,8 @@ class Config:
         """Hash corto de la configuración (sin el nombre), para reconocer corridas repetidas."""
         d = self.a_dict()
         d.pop("nombre", None)
+        if not d["entrenamiento"].get("inicializar"):
+            d["entrenamiento"].pop("inicializar", None)  # así las corridas anteriores a E27 conservan su huella
         return hashlib.sha1(json.dumps(d, sort_keys=True).encode()).hexdigest()[:10]
 
 

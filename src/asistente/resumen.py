@@ -82,8 +82,24 @@ COLUMNAS_TEST = (
     ]
     + [(f"test_{e}_mae_desv_ms", f"ms {e}", 1) for e in ("regla", "red", "final")]
 )
+# E26: test con los detectores reales (V2N y la CRNN)
+ETAPAS_REALES = ("regla", "hibrido", "red", "final", "golpe_libre")
+COLUMNAS_REALES = (
+    [("test_f1_macro", "F1 macro de la red", 3), ("test_n_grabaciones", "Grabaciones", 0)]
+    + [(f"test_{e}_f1_avisos", f"Avisos {e}", 3) for e in ETAPAS_REALES]
+    + [(f"test_final_{k}", f"Final: {n}", 2) for k, n in (("prec_avisos", "precisión"), ("rec_avisos", "recall"))]
+    + [
+        (f"test_final_f1_aviso_{t}", f"Final: {n}", 3)
+        for t, n in (("omitida", "no tocada"), ("agregada", "de más"), ("tarde", "tarde"), ("temprano", "antes"))
+    ]
+    + [(f"test_{e}_mae_desv_ms", f"ms {e}", 1) for e in ("regla", "final")]
+)
+# E27: afinar con salidas reales (reevaluación en valid real)
+COLUMNAS_VALID_REALES = [(k.replace("test_", "valid_"), n, d) for k, n, d in COLUMNAS_REALES]
 TABLAS = {
     "general": COLUMNAS,
+    "valid_reales": COLUMNAS_VALID_REALES,
+    "reales": COLUMNAS_REALES,
     "test": COLUMNAS_TEST,
     "agregadas": COLUMNAS_AGREGADAS,
     "emparejar": COLUMNAS_EMPAREJAR,
@@ -135,9 +151,10 @@ def main(argv=None):
     print(t)
     if a.salida:
         Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
+        conjunto = "test" if any(k.startswith("test_") for k, _, _ in TABLAS[a.columnas]) else "valid"
         Path(a.salida).write_text(
             f"# {a.experimento}\n\nGenerado por `python -m asistente.resumen`. Media ± desviación "
-            f"estándar entre semillas, conjunto valid.\n\n{t}\n",
+            f"estándar entre semillas, conjunto {conjunto}.\n\n{t}\n",
             encoding="utf-8",
         )
 
