@@ -35,6 +35,10 @@ class Reloj:
     def __init__(self, cuenta_s: float, rapido: float = 1.0):
         self.t0, self.cuenta, self.rapido = time.perf_counter(), cuenta_s, rapido
 
+    def arrancar(self, t0: float | None = None):
+        """Fija el inicio de la cuenta (por defecto, ahora). El metrónomo lo fija cuando su audio empieza a sonar."""
+        self.t0 = time.perf_counter() if t0 is None else t0
+
     def ahora(self) -> float:
         return (time.perf_counter() - self.t0) * self.rapido - self.cuenta
 
@@ -91,27 +95,55 @@ def simular_puerto(ruta, tocado: Tocado, reloj: Reloj):
     threading.Thread(target=correr, daemon=True).start()
 
 
-def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float, adelanto_s: float = 0.0):
-    """Clic en cada negra (más agudo en el primer tiempo), desde la cuenta hasta el final. `adelanto_s`: se lanza
-    antes para compensar el retraso de la salida de audio (en Windows puede ser de 50 a 150 ms)."""
-    import sounddevice as sd
-
-    sd.default.latency = "low"
-
-    sr = 44100
+def pista_metronomo(bpm: float, pulsos: int, cuenta_s: float, fin_s: float, rapido: float = 1.0, sr: int = 44100):
+    """Todos los clics en un solo audio: desde el primer pulso de la cuenta (0 s del audio = -cuenta_s del reloj)
+    hasta fin_s. Clic agudo en el primer tiempo de cada compás. Devuelve (audio, sr)."""
     t = np.arange(int(0.03 * sr)) / sr
     clic = {f: (0.4 * np.sin(2 * np.pi * f * t) * np.exp(-t * 120)).astype(np.float32) for f in (1500, 1000)}
     s_pulso = 60.0 / bpm
+    k0, k1 = -int(round(cuenta_s / s_pulso)), int(np.ceil(fin_s / s_pulso))
+    audio = np.zeros(int((fin_s + cuenta_s) / rapido * sr) + len(t) + 1, np.float32)
+    for k in range(k0, k1):
+        i = int(round((k * s_pulso + cuenta_s) / rapido * sr))
+        audio[i : i + len(t)] += clic[1500 if k % pulsos == 0 else 1000]
+    return audio, sr
 
-    def correr():
-        k = int(np.floor(reloj.ahora() / s_pulso)) + 1
-        while k * s_pulso < fin_s:
-            while reloj.ahora() < k * s_pulso - adelanto_s:
-                time.sleep(0.001)
-            sd.play(clic[1500 if k % pulsos == 0 else 1000], sr)
-            k += 1
 
-    threading.Thread(target=correr, daemon=True).start()
+def metronomo(reloj: Reloj, bpm: float, pulsos: int, fin_s: float, adelanto_s: float = 0.0):
+    """Toca la pista completa de clics de una vez y arranca el reloj cuando suena el primer clic de la cuenta.
+
+    Un solo audio (y no un `sd.play` por clic) evita que se pierda el primer clic y que cada clic llegue con un
+    retraso distinto. El retraso de la salida de audio que informa el sistema se descuenta solo; `adelanto_s`
+    corrige lo que falte (si todo sale "tarde" parejo)."""
+    import sounddevice as sd
+
+    sd.default.latency = "low"
+    audio, sr = pista_metronomo(bpm, pulsos, reloj.cuenta, fin_s, reloj.rapido, 44100)
+    sd.play(audio, sr)
+    t_play = time.perf_counter()
+    try:
+        latencia = float(sd.get_stream().latency)
+    except Exception:  # noqa: BLE001 - si el sistema no la informa, queda --adelanto-clic
+        latencia = 0.0
+    reloj.arrancar(t_play + latencia - adelanto_s)
+    print(f"retraso de la salida de audio: {latencia * 1000:.0f} ms (descontado)"
+          + (f", más {adelanto_s * 1000:.0f} ms de --adelanto-clic" if adelanto_s else ""))  # fmt: skip
+    return sd
+
+
+def entrada_corrida(part: np.ndarray, tocadas: np.ndarray, s_pulso: float, s_compas: float, paso: float = 0.04):
+    """Cuánto se corrió toda la ejecución respecto del metrónomo (s, + = tarde), buscando dentro de ±1 compás.
+    Sirve para avisar si se entró un pulso antes o después (todo sale como error aunque se tocara bien)."""
+    from asistente.demo import mejor_corrimiento
+    from asistente.partitura import notas_a_roll
+
+    if len(tocadas) < 8:
+        return 0.0
+    largo = int(np.ceil(max(part[:, 2].max(), tocadas[:, 2].max()) / paso)) + 1
+    _, on_p = notas_a_roll(part, largo, paso)
+    _, on_t = notas_a_roll(np.clip(tocadas, 0, None), largo, paso)
+    r = int(round((s_compas + 0.5 * s_pulso) / paso))
+    return mejor_corrimiento(on_p, on_t, -r, r) * paso
 
 
 def dibujar(part, tocadas, avisos, t, bpm_negra, pulsos, s_compas, ultimos, final=False):
@@ -143,9 +175,12 @@ def dibujar(part, tocadas, avisos, t, bpm_negra, pulsos, s_compas, ultimos, fina
         cv2.circle(img, (x(a.t_s), y(a.tecla + 21)), 11, COLORES[a.tipo], 3)
     cv2.line(img, (x_ahora, arriba - 10), (x_ahora, abajo + 5), (0, 0, 200), 2)
     compas = int(t // s_compas) + 1 if t >= 0 else 0
-    pulso = int((t % s_compas) // (60.0 / bpm_negra)) + 1 if t >= 0 else int(-t // (60.0 / bpm_negra)) + 1
-    cab = "Fin. Reporte completo en la terminal" if final else (f"Compas {compas}, tiempo {pulso}" if t >= 0
-                                                                 else f"Cuenta: {pulso}")  # fmt: skip
+    s_pulso = 60.0 / bpm_negra
+    pulso = int((t % s_compas) // s_pulso) + 1 if t >= 0 else int(np.floor(t / s_pulso)) % pulsos + 1
+    if final:
+        cab = "Fin. Reporte completo en la terminal"
+    else:
+        cab = f"Compas {compas}, tiempo {pulso}" if t >= 0 else f"Cuenta: {pulso}  (entra en el siguiente 1)"
     cv2.putText(img, cab, (10, 35), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (30, 30, 30), 2)
     cv2.putText(img, "gris: partitura   oscuro: lo tocado   circulos: avisos (llegan 2-3 s despues)", (420, 30),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (100, 100, 100), 1)  # fmt: skip
@@ -201,10 +236,10 @@ def main(argv=None):
     tocado = Tocado()
     reloj = Reloj(a.compases_cuenta * s_compas, a.rapido)
     puerto = simular_puerto(a.simular, tocado, reloj) if a.simular else escuchar_puerto(a.puerto, tocado, reloj)
-    if not a.sin_clic:
-        metronomo(
-            reloj, a.bpm, int(round(s_compas * a.bpm / 60.0)), fin_s, a.adelanto_clic / 1000.0
-        )  # negras por compás
+    pulsos = int(round(s_compas * a.bpm / 60.0))  # negras por compás
+    sd = None if a.sin_clic else metronomo(reloj, a.bpm, pulsos, fin_s, a.adelanto_clic / 1000.0)
+    if sd is None:
+        reloj.arrancar()
     print(f"{part['compas_txt']} a {a.bpm:g} negras por minuto, {fin_s:.0f} s. Empieza después de "
           f"{a.compases_cuenta} compás(es) de cuenta.")  # fmt: skip
 
@@ -224,10 +259,23 @@ def main(argv=None):
                 break
         else:
             time.sleep(0.05 / a.rapido)
+    if sd is not None:
+        sd.stop()
     t = reloj.ahora()
     avisos += vivo.terminar(tocado.notas(t))
     completo = vivo.reporte_completo()
     txt = texto_reporte(completo, resumen(completo, vivo.S), part["bpm"], part["compas"], part["compas_txt"])
+    corr = entrada_corrida(part["notas"], tocado.notas(t), 60.0 / a.bpm, s_compas)
+    if abs(corr) >= 0.5 * 60.0 / a.bpm:
+        txt += (
+            f"\n\nATENCIÓN: toda la ejecución quedó corrida {abs(corr):.2f} s "
+            f"({abs(corr) * a.bpm / 60:.1f} pulsos) {'después' if corr > 0 else 'antes'} del metrónomo: se entró "
+            "fuera de tiempo, y por eso casi todo sale como error. Entrar en el 1 que sigue a la cuenta."
+        )
+    elif abs(corr) >= 0.06:
+        txt += (f"\n\nNota: en promedio se tocó {abs(corr) * 1000:.0f} ms {'tarde' if corr > 0 else 'antes'}. Si se "
+                "siente a tiempo con el clic, el clic llega con retraso: probar --adelanto-clic "
+                f"{abs(corr) * 1000:.0f}." if corr > 0 else "")  # fmt: skip
     print("\n" + txt)
 
     salida = Path(a.salida)

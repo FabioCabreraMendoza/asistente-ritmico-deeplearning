@@ -21,10 +21,12 @@ python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72
 ```
 
 Python 3.10 a 3.12 (con 3.13 puede no haber `python-rtmidi` precompilado). Sin teclado, para probar:
-`--simular <un MIDI tocado> --rapido 3`. Si todas las notas salen "tarde" por una cantidad parecida, el clic suena
-con retraso: subir `--adelanto-clic` (en ms). Para mostrar la red en lugar de la regla (requiere `pip install torch`): `--modelo <carpeta de la red demo_midi>` (config.yaml + modelo_*.pt).
+`--simular <un MIDI tocado> --rapido 3`. El retraso de la salida de audio que informa el sistema se descuenta solo;
+si aun así todas las notas salen "tarde" por una cantidad parecida (el reporte lo sugiere al final), subir
+`--adelanto-clic` (en ms). Si se entra un pulso antes o después, casi todo sale como error: el reporte lo avisa. Para mostrar la red en lugar de la regla (requiere `pip install torch`): `--modelo <carpeta de la red demo_midi>` (config.yaml + modelo_*.pt).
 
-1. El asistente toca un compás de cuenta con su metrónomo y empieza el compás 1.
+1. El asistente toca un compás de cuenta (3 clics; el primero, agudo) y la ventana muestra "Cuenta: 1, 2, 3". Se
+   entra en el clic agudo siguiente, el compás 1.
 2. La ventana muestra la partitura avanzando (gris), lo tocado (oscuro) y los avisos (círculos): rojo = no se tocó,
    naranja = de más, azul = tarde, morado = antes. Abajo, los últimos avisos con compás y tiempo.
 3. Al terminar, el reporte completo queda en la terminal y en `demo_vivo/reporte.md`, y lo tocado en
