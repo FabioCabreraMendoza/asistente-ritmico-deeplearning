@@ -65,22 +65,39 @@ def enderezar(cuadro, esquinas, margen: float):
     return cv2.cvtColor(g, cv2.COLOR_BGR2GRAY)
 
 
+def _video_legible(ruta: Path) -> bool:
+    import cv2
+
+    cap = cv2.VideoCapture(str(ruta))
+    ok = cap.isOpened() and cap.read()[0]
+    cap.release()
+    return bool(ok)
+
+
+def _ffmpeg(args: list, destino: Path):
+    """Escribe primero en un archivo temporal y lo renombra al terminar: un corte a la mitad (o Drive) no deja un
+    archivo a medias que parezca completo."""
+    tmp = destino.with_name("tmp_" + destino.name)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args, str(tmp)], check=True)
+    tmp.replace(destino)
+
+
 def preparar_medios(video: str, salida: Path, audio: str | None) -> tuple[str, str]:
-    """Video a 30 cuadros por segundo constantes (muchas webcams graban con fps variable y el tiempo se corre) y
-    audio mono a 16 kHz (la entrada de la CRNN)."""
+    """Video a 30 cuadros por segundo constantes (muchas webcams y teléfonos graban con fps variable y el tiempo se
+    corre), en H.264 de 8 bits (los iPhone graban HDR de 10 bits, que OpenCV puede no leer), y audio mono a 16 kHz
+    (la entrada de la CRNN)."""
     salida.mkdir(parents=True, exist_ok=True)
     v_cfr, wav = salida / "video_30fps.mp4", salida / "audio_16k.wav"
+    if v_cfr.exists() and not _video_legible(v_cfr):
+        print(f"{v_cfr} quedó incompleto (corrida anterior cortada): se rehace")
+        v_cfr.unlink()
     if not v_cfr.exists():
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-an", "-vf", "fps=30", "-c:v", "libx264", "-crf", "18",
-             str(v_cfr)],
-            check=True,
-        )  # fmt: skip
+        print("convirtiendo el video a 30 fps...")
+        _ffmpeg(["-i", video, "-an", "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "18"], v_cfr)
+        if not _video_legible(v_cfr):
+            raise SystemExit(f"OpenCV no puede leer {v_cfr}; revisa el video original ({video})")
     if not wav.exists():
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", audio or video, "-vn", "-ac", "1", "-ar", "16000", str(wav)],
-            check=True,
-        )
+        _ffmpeg(["-i", audio or video, "-vn", "-ac", "1", "-ar", "16000"], wav)
     return str(v_cfr), str(wav)
 
 
