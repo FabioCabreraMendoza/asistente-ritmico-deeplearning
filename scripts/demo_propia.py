@@ -258,6 +258,52 @@ def cmd_detectores(a):
     print("Referencia en PianoVAM test: V2N 0.918 · CRNN 0.969. Si V2N queda muy abajo, revisar cámara y esquinas.")
     dibujar_detectores(V, A, tocadas, salida / "detectores.png")
     (salida / "detectores.json").write_text(json.dumps(f, indent=2))
+    diagnostico_v2n(a, salida, V, tocadas)
+
+
+def diagnostico_v2n(a, salida: Path, V, tocadas, paso: float = 0.04):
+    """Si V2N rinde poco: ¿falla por zona del teclado, por momentos o por exceso de teclas encendidas? Y un mosaico
+    de lo que ve V2N en varios momentos, con las divisiones de las teclas blancas, para ver si el teclado se corre."""
+    import cv2
+
+    from asistente.partitura import notas_a_roll
+
+    T = len(V)
+    frame, _ = notas_a_roll(tocadas, T, paso)
+    y, p = frame.astype(bool), V > 0.5
+    tp, fp, fn = (y & p).sum(), (~y & p).sum(), (y & ~p).sum()
+    print(f"V2N: precisión {tp / max(tp + fp, 1):.2f}, recall {tp / max(tp + fn, 1):.2f} "
+          "(recall bajo: no ve teclas hundidas; precisión baja: enciende teclas de más)")  # fmt: skip
+    for nombre, cols in (("graves (hasta Mi4)", slice(0, 44)), ("agudas (Fa4 en adelante)", slice(44, 88))):
+        yy, pp = y[:, cols], p[:, cols]
+        tp, fp, fn = (yy & pp).sum(), (~yy & pp).sum(), (yy & ~pp).sum()
+        if tp + fn:
+            print(f"  {nombre}: F1 {2 * tp / max(2 * tp + fp + fn, 1):.2f}, recall {tp / (tp + fn):.2f}")
+    tramos = [f"{i * 10}-{i * 10 + 10} s: {2 * (y[a:b] & p[a:b]).sum() / max(y[a:b].sum() + p[a:b].sum(), 1):.2f}"
+              for i, (a, b) in enumerate((k, min(k + 250, T)) for k in range(0, T, 250))]  # fmt: skip
+    print("  F1 por tramo de 10 s: " + " · ".join(tramos))
+    est = salida / f"video_30fps_estable_t{a.t_ref:g}.mp4"
+    video = est if (not a.sin_estabilizar and est.exists()) else salida / "video_30fps.mp4"
+    esquinas, margen = leer_esquinas(a.esquinas), margen_para(leer_esquinas(a.esquinas), a.margen)
+    cap = cv2.VideoCapture(str(video))
+    filas = []
+    for t in np.linspace(2.0, max(2.0, T * paso - 2.0), 6):
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+        ok, f = cap.read()
+        if not ok:
+            continue
+        g = cv2.cvtColor(enderezar(f, esquinas, margen), cv2.COLOR_GRAY2BGR)
+        for i in range(53):  # divisiones de las 52 teclas blancas, donde V2N las espera
+            x = int(round(i * 799 / 52))
+            cv2.line(g, (x, 0), (x, 20), (0, 0, 255), 1)
+        cv2.putText(g, f"{t:.0f} s", (5, 138), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1)
+        filas.append(g)
+    cap.release()
+    if filas:
+        cv2.imwrite(str(salida / "vistas_v2n.jpg"), np.vstack(filas))
+        print(
+            f"lo que ve V2N en 6 momentos: {salida / 'vistas_v2n.jpg'} (marcas rojas: dónde espera cada tecla blanca)"
+        )
 
 
 def cmd_reporte(a):
