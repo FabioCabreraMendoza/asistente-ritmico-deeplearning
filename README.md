@@ -103,9 +103,24 @@ registro/           experimentos.csv: una fila por corrida (commit, configuraci�
 ## Documentación
 
 - [`docs/EXPERIMENTOS.md`](docs/EXPERIMENTOS.md): la bitácora, del E00 al E27, con pregunta, resultado y conclusión.
+- [`docs/ETICA_E_IMPACTO.md`](docs/ETICA_E_IMPACTO.md): sesgos y equidad, privacidad y leyes, salud, cultura, desarrollo
+  sostenible y uso de recursos, con sus mitigaciones.
 - [`docs/resultados/`](docs/resultados): la tabla de cada experimento.
 - [`docs/ejemplo_reporte.md`](docs/ejemplo_reporte.md): un reporte completo para el estudiante.
 - [`CLAUDE.md`](CLAUDE.md): contexto, decisiones de diseño y su justificación.
+
+## Rúbrica del curso: dónde está cada evidencia
+
+| Criterio | Evidencia |
+|---|---|
+| **Selecciona, adapta e implementa** arquitecturas profundas | Modelos del dominio piano elegidos y descartados con razones ([`CLAUDE.md`](CLAUDE.md), sección 6). V2N (CNN + BiLSTM) y la CRNN (CNN + biGRU) congelados, más nuestra GRU bidireccional ([`src/asistente/modelo.py`](src/asistente/modelo.py), [`docs/arquitectura.png`](docs/arquitectura.png)). |
+| **Optimiza el rendimiento** | GRU causal contra bidireccional (E02), hiperparámetros (E03), pérdida (E04), datos (E15-E18), afinar contra desde cero (E27): de 0.489 (regla) a 0.902 de avisos en test ([`docs/EXPERIMENTOS.md`](docs/EXPERIMENTOS.md)). |
+| **Estándares éticos:** sesgos, equidad, recursos | Sesgo adulto → niño medido (E05: 0.714 → 0.544) y mitigado con datos mixtos (0.600); brecha por cámara (0.918 → 0.47); 1.08 M parámetros entrenados contra 48 M reutilizados ([`docs/ETICA_E_IMPACTO.md`](docs/ETICA_E_IMPACTO.md), secciones 1 y 4). |
+| **Impacto social, legal y ético** con mitigación | Video de menores y Ley 29733, licencias no comerciales, avisos falsos y bienestar, repertorio y cultura, ODS 4 y 10 ([`docs/ETICA_E_IMPACTO.md`](docs/ETICA_E_IMPACTO.md), secciones 2 a 4). |
+| **Frameworks de Deep Learning** para construir, entrenar y validar | PyTorch ([`src/asistente/`](src/asistente)); entrenamiento en Colab con GPU T4 ([`notebooks/Asistente_ritmo.ipynb`](notebooks/Asistente_ritmo.ipynb)). |
+| **Limitaciones y rendimiento** de las herramientas | V2N y la CRNN medidos contra lo publicado (0.918 y 0.969; [`docs/resultados/detectores_test.md`](docs/resultados/detectores_test.md)); V2N con otra cámara (0.47); la CRNN no es causal ([`docs/DEMO.md`](docs/DEMO.md)). |
+| **Ajuste de hiperparámetros** | Tamaño de la GRU (64, 128, 256) por tasa de aprendizaje (3e-4, 1e-3): gana 256 con 1e-3, 0.784 de F1 macro ([`docs/resultados/E03_hiperparametros.md`](docs/resultados/E03_hiperparametros.md)); pesos de clase de la pérdida: sin ellos la red colapsa a decir "sin nota" (0.344 contra 0.714, E04). |
+| **Experimentación reproducible** | Un YAML por experimento, semilla fija, 3 semillas por resultado, splits por grabación, test una sola vez y un registro con commit, versión de torch y GPU ([`registro/experimentos.csv`](registro/experimentos.csv)); 91 pruebas y CI en GitHub. |
 
 ## Límites
 
