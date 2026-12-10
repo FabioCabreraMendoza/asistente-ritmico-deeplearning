@@ -51,5 +51,8 @@ red afinada 0.902 (E27, test). La demo grabada muestra ese sistema completo. Det
 
 Ver las celdas "Demo con grabación propia" del cuaderno de Colab: encuadre (las 4 esquinas del teclado), prueba de
 los detectores con 15 s y reporte de la toma final. La webcam va arriba, mirando hacia abajo, con todo el teclado
-horizontal, como en PianoVAM. Se graba a la vez el MIDI del teclado: es la respuesta exacta de lo que se tocó y
+horizontal, como en PianoVAM. Sin trípode, otra persona puede sostener la cámara (o el teléfono): cada cuadro se
+lleva solo al encuadre del segundo 5, donde se leyeron las esquinas (homografía con puntos ORB del teclado). Probado
+con un clip de PianoVAM sacudido a propósito (hasta ~60 px): F1 de V2N 0.943 quieto, 0.196 sacudido y 0.932
+estabilizado. Lo que no se corrige es que el teclado se salga del cuadro. Se graba a la vez el MIDI del teclado: es la respuesta exacta de lo que se tocó y
 permite contar cuántos errores encontró el asistente.
