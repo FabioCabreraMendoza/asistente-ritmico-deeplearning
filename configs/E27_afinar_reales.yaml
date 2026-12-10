@@ -1,0 +1,36 @@
+experimento: E27_afinar_reales
+pregunta: >
+  En E26, con detectores reales, la red de E20 (entrenada con detectores simulados) se resiente: F1 macro 0.854 ->
+  0.668 y red sola 0.805 -> 0.635. ¿Se recupera si se la afina con salidas reales de V2N y la CRNN (24 grabaciones
+  de train de PianoVAM)? ¿Conviene afinar la red de E20 o entrenar una desde cero con las salidas reales? ¿Sigue
+  ayudando sumar MAESTRO con detectores simulados?
+hipotesis: >
+  Afinar (partir de la red de 192 grabaciones, lr 10 veces menor, pocas épocas) recupera buena parte del F1 macro
+  y de la red sola: la red ya sabe la tarea y solo tiene que acostumbrarse a las señales reales (sobre todo a los
+  tramos "de más" del video sin golpe de audio). Desde cero con 24 grabaciones reales queda por debajo (E18: con
+  24 grabaciones simuladas, 0.733 de F1 macro). Sumar MAESTRO simulado ayuda poco o nada al afinar. Se elige en
+  valid real (9 grabaciones); test, una sola vez al final.
+  Necesita antes: verificar_detectores.py --split train --n 24 y --split valid --n 9 (salidas reales en caché).
+base: base.yaml
+comunes:  # los de E20 (ancla en la partitura), con valid real
+  datos.fuente: pianovam
+  datos.fuente_eval: pianovam
+  simulacion.modo: desde_tocado
+  datos.n_train: 24
+  datos.n_valid: 9
+  datos.n_test: 2
+  datos.max_dur_s: 180
+  evaluacion.min_pasos_aviso: 1
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  modelo.ancla_dev: partitura
+  aumentos.desfase_av_ms: 120
+semillas: [1, 2, 3]
+variantes:
+  desde_cero: {}
+  afinado: {entrenamiento.inicializar: "E20_red_sola_pianovam/pv_maestro_192_partitura/s{semilla}",
+            entrenamiento.lr: 1.0e-4, entrenamiento.epocas: 30, entrenamiento.paciencia: 10}
+  afinado_mixto: {datos.fuente: pianovam+maestro_midi, datos.n_train: 48,
+                  entrenamiento.inicializar: "E20_red_sola_pianovam/pv_maestro_192_partitura/s{semilla}",
+                  entrenamiento.lr: 1.0e-4, entrenamiento.epocas: 30, entrenamiento.paciencia: 10}

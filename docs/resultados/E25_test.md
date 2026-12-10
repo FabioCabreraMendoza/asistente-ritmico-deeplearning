@@ -1,6 +1,6 @@
 # E25_test
 
-Generado por `python -m asistente.resumen`. Media ± desviación estándar entre semillas, conjunto valid.
+Generado por `python -m asistente.resumen`. Media ± desviación estándar entre semillas, conjunto test.
 
 | variante | semillas | F1 macro de la red | Grabaciones | Avisos regla | Avisos hibrido | Avisos red | Avisos e21 | Avisos e22 | Avisos e23 | Avisos final | Avisos golpe_libre | Precisión hibrido | Precisión final | Recall hibrido | Recall final | Final: no tocada | Final: de más | Final: tarde | Final: antes | ms regla | ms red | ms final | parámetros | commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

@@ -1,0 +1,25 @@
+experimento: E26_detectores_reales
+split: test
+pregunta: >
+  Hasta E25 los detectores eran simulados (calibrados con el F1 publicado). Con los detectores REALES (V2N sobre
+  el video y la CRNN de ByteDance sobre el audio de PianoVAM), ¿cuánto rinden las mismas redes de E20, sin
+  reentrenar, en las 9 grabaciones de test? ¿Se mantiene el orden regla < híbrido < final?
+hipotesis: >
+  V2N real se comporta como el simulado en el video (F1 de cuadro medido: 0.95 en 40 s de una grabación de
+  test; el simulador se calibró a 0.909). El audio real puede diferir más: desfase entre audio y video,
+  pedal, y un detector que el simulador solo imitó en su F1. Se espera una caída frente a E25 (0.913 con la
+  red de 96 grabaciones), menor si el desfase es chico; si es grande, el aviso de tiempo es lo que más cae.
+  El orden regla < híbrido < final debería mantenerse. Si la caída es grande, el siguiente paso es entrenar
+  (o afinar) la red con salidas reales de V2N y la CRNN.
+  Necesita antes: python scripts/verificar_detectores.py --split test --n 9 --max-dur 180 (deja la caché).
+modelos:
+  - carpeta: E20_red_sola_pianovam/pv_maestro_96_partitura
+    cambios: {datos.fuente_eval: pianovam, datos.n_test: 9}
+  - carpeta: E20_red_sola_pianovam/pv_maestro_192_partitura
+    cambios: {datos.fuente_eval: pianovam, datos.n_test: 9}
+estrategias:
+  regla: {estado: regla}
+  hibrido: {modo: regla}
+  red: {modo: red}
+  final: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}
+  golpe_libre: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: golpe_libre}

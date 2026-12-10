@@ -1,0 +1,24 @@
+experimento: E27_test
+split: test
+pregunta: >
+  Cierre de E27. En valid real (9 grabaciones con V2N y la CRNN) ganó la red afinada en las 3 semillas: F1 macro
+  0.605 -> 0.798, avisos final 0.781 -> 0.847 y golpe_libre 0.839 -> 0.860 frente a la red de E20 sin afinar.
+  En las 9 grabaciones de test, que no se miraron para elegir, ¿se mantiene la mejora frente a la misma red sin
+  afinar (la de E26)?
+hipotesis: >
+  Se mantiene el orden de valid: la afinada supera a la de E20 sin afinar en F1 macro, en la red sola y en los
+  avisos final y golpe_libre (E26: 0.668, 0.651, 0.822 y 0.882 con la red de 192). La mejora de los avisos es menor
+  que la de la red sola, porque las reglas de E21-E24 ya compensaban parte del cambio de dominio. golpe_libre
+  sigue siendo la mejor estrategia en PianoVAM.
+  Regla: lo que salga aquí se reporta tal cual; no se vuelve a ajustar nada mirando test.
+modelos:
+  - carpeta: E20_red_sola_pianovam/pv_maestro_192_partitura  # sin afinar (repite E26, para comparar en la misma tabla)
+    cambios: {datos.fuente_eval: pianovam, datos.n_test: 9}
+  - carpeta: E27_afinar_reales/afinado  # la elegida en valid (E27_valid)
+    cambios: {datos.n_test: 9}
+estrategias:
+  regla: {estado: regla}
+  hibrido: {modo: regla}
+  red: {modo: red}
+  final: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: emparejado}
+  golpe_libre: {modo: promedio, reubicar: amplia, emparejar: perdedoras, agregadas: golpe_libre}
