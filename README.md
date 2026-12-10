@@ -1,6 +1,6 @@
 # 🎹 Asistente de ritmo para piano con Deep Learning
 
-[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FabioCabreraMendoza/asistente-ritmico-deeplearning/blob/feature/modelo-gru/notebooks/Asistente_ritmo.ipynb)
+[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FabioCabreraMendoza/asistente-ritmico-deeplearning/blob/main/notebooks/Asistente_ritmo.ipynb)
 [![ci](https://github.com/FabioCabreraMendoza/asistente-ritmico-deeplearning/actions/workflows/ci.yml/badge.svg)](https://github.com/FabioCabreraMendoza/asistente-ritmico-deeplearning/actions/workflows/ci.yml)
 
 Los estudiantes de piano que practican sin profesor pierden el pulso. Este asistente **mira el teclado** con una
