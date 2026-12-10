@@ -17,6 +17,9 @@ Tres pasos (en Colab con GPU; ver la sección "Demo con grabación propia" del c
          --partitura datos/partituras/mutopia/BachJS/BWVAnh114/anna-magdalena-04/anna-magdalena-04.mid \\
          --bpm 72 --modelo <carpeta de la red de E27> --clip --salida demo/toma2
 
+Cámara en mano: por defecto cada cuadro se lleva al encuadre del segundo --t-ref (5, el del cuadro donde se
+leyeron las esquinas); con trípode, --sin-estabilizar ahorra ese paso.
+
 Esquinas en el orden de PianoVAM: sup-izq, sup-der, inf-der, inf-izq del teclado (borde de las teclas blancas
 más cercano al pianista abajo), en píxeles del video. Las grabaciones no se suben al repositorio.
 Requiere ffmpeg, y para los pasos 2 y 3 V2N_REPO y V2N_PESOS (como en la celda de detectores reales).
@@ -82,7 +85,64 @@ def _ffmpeg(args: list, destino: Path):
     tmp.replace(destino)
 
 
-def preparar_medios(video: str, salida: Path, audio: str | None) -> tuple[str, str]:
+def estabilizar(entrada: Path, salida_v: Path, esquinas, t_ref: float = 5.0, fps: float = 30.0) -> float:
+    """Para una cámara en mano: lleva cada cuadro al encuadre del cuadro de referencia (el segundo `t_ref`, donde se
+    leyeron las esquinas). El teclado es plano, así que una homografía por cuadro, estimada con puntos ORB del
+    teclado y su panel (RANSAC descarta las manos), lo devuelve a su lugar. Devuelve cuánto se movió la cámara
+    (px, percentil 95 del corrimiento de las esquinas)."""
+    import cv2
+
+    cap = cv2.VideoCapture(str(entrada))
+    W, H = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    esc = 960.0 / W  # los puntos se buscan en una copia de 960 px de ancho (más rápido)
+    S = np.diag([esc, esc, 1.0])
+    reducir = lambda f: cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), None, fx=esc, fy=esc)  # noqa: E731
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(t_ref * fps)))
+    ok, ref = cap.read()
+    if not ok:
+        raise SystemExit(f"el video no llega al segundo {t_ref}")
+    esq = np.array(esquinas, np.float32)
+    centro = esq.mean(0)
+    zona = (centro + 1.6 * (esq - centro)) * esc  # el teclado, el panel y un poco alrededor
+    mascara = np.zeros((int(H * esc), int(W * esc)), np.uint8)
+    cv2.fillConvexPoly(mascara, zona.astype(np.int32), 255)
+    orb = cv2.ORB_create(4000)
+    kp_r, des_r = orb.detectAndCompute(reducir(ref), mascara)
+    bf = cv2.BFMatcher(cv2.NORM_HAMMING)
+    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    out = cv2.VideoWriter(str(salida_v), cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))
+    M, corr, perdidos = np.eye(3), [], 0
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        kp, des = orb.detectAndCompute(reducir(f), None)
+        buenos = []
+        if des is not None and len(kp) > 20:
+            for par in bf.knnMatch(des_r, des, k=2):
+                if len(par) == 2 and par[0].distance < 0.75 * par[1].distance:
+                    buenos.append(par[0])
+        Hs, inl = None, None
+        if len(buenos) >= 15:
+            de = np.float32([kp[m.trainIdx].pt for m in buenos])
+            a = np.float32([kp_r[m.queryIdx].pt for m in buenos])
+            Hs, inl = cv2.findHomography(de, a, cv2.RANSAC, 2.0)
+        if Hs is not None and inl.sum() >= 15:
+            M = np.linalg.inv(S) @ Hs @ S  # de este cuadro al de referencia, en píxeles del video
+        else:
+            perdidos += 1  # se mantiene la última corrección
+        out.write(cv2.warpPerspective(f, M, (W, H)))
+        donde = cv2.perspectiveTransform(esq[None], np.linalg.inv(M))[0]  # dónde estaban las esquinas en este cuadro
+        corr.append(float(np.abs(donde - esq).max()))
+    out.release()
+    cap.release()
+    mov = float(np.percentile(corr, 95)) if corr else 0.0
+    print(f"estabilizado: la cámara se movió hasta {mov:.0f} px (percentil 95); cuadros sin corrección: {perdidos}"
+          f" de {len(corr)}")  # fmt: skip
+    return mov
+
+
+def preparar_medios(video: str, salida: Path, audio: str | None, esquinas=None, t_ref: float = 5.0) -> tuple[str, str]:
     """Video a 30 cuadros por segundo constantes (muchas webcams y teléfonos graban con fps variable y el tiempo se
     corre), en H.264 de 8 bits (los iPhone graban HDR de 10 bits, que OpenCV puede no leer), y audio mono a 16 kHz
     (la entrada de la CRNN)."""
@@ -98,6 +158,14 @@ def preparar_medios(video: str, salida: Path, audio: str | None) -> tuple[str, s
             raise SystemExit(f"OpenCV no puede leer {v_cfr}; revisa el video original ({video})")
     if not wav.exists():
         _ffmpeg(["-i", audio or video, "-vn", "-ac", "1", "-ar", "16000"], wav)
+    if esquinas is not None:  # cámara en mano: cada cuadro al encuadre del segundo t_ref
+        v_est = salida / f"video_30fps_estable_t{t_ref:g}.mp4"
+        if not v_est.exists() or not _video_legible(v_est):
+            print(f"estabilizando el video al encuadre del segundo {t_ref:g}...")
+            tmp = v_est.with_name("tmp_" + v_est.name)
+            estabilizar(v_cfr, tmp, esquinas, t_ref)
+            tmp.replace(v_est)
+        return str(v_est), str(wav)
     return str(v_cfr), str(wav)
 
 
@@ -109,12 +177,13 @@ def detectores(a, salida: Path):
     esquinas = leer_esquinas(a.esquinas)
     margen = margen_para(esquinas, a.margen)
     cache = salida / "feats.npz"
-    clave = json.dumps(dict(video=str(Path(a.video).resolve()), esquinas=esquinas, margen=round(margen, 2)))
+    est = None if a.sin_estabilizar else a.t_ref
+    clave = json.dumps(dict(video=str(Path(a.video).resolve()), esquinas=esquinas, margen=round(margen, 2), est=est))
     if cache.exists() and str(np.load(cache)["clave"]) == clave:
         z = np.load(cache)
         V, A = z["V"], z["A"]
     else:
-        video, wav = preparar_medios(a.video, salida, a.audio)
+        video, wav = preparar_medios(a.video, salida, a.audio, None if a.sin_estabilizar else esquinas, a.t_ref)
         print("CRNN (audio)...")
         A = pianovam.features_audio(wav)
         print(f"V2N (video), margen bajo el teclado {margen:.0f} px...")
@@ -371,7 +440,7 @@ def hacer_clip(a, salida: Path, avisos, inicio_s: float, dur_s: float, s_compas:
 
     esquinas = np.array(leer_esquinas(a.esquinas), np.float64)
     lt, rt, rb, lb = esquinas
-    video, wav = preparar_medios(a.video, salida, a.audio)
+    video, wav = preparar_medios(a.video, salida, a.audio, None if a.sin_estabilizar else esquinas.tolist(), a.t_ref)
     cap = cv2.VideoCapture(video)
     fps = cap.get(cv2.CAP_PROP_FPS)
     t0 = max(0.0, inicio_s - 1.0)
@@ -425,6 +494,8 @@ def main(argv=None):
         s = sub.add_parser(nombre, parents=[comunes])
         s.add_argument("--audio", help="audio aparte (si no, el del video)")
         s.add_argument("--midi", help="MIDI grabado del teclado por USB")
+        s.add_argument("--t-ref", type=float, default=5.0, help="segundo del cuadro con el que se leyeron las esquinas")
+        s.add_argument("--sin-estabilizar", action="store_true", help="cámara en trípode: no corregir el movimiento")
     r = sub.choices["reporte"]
     r.add_argument("--partitura", required=True, help="MIDI de la partitura")
     r.add_argument("--bpm", type=float, required=True, help="negras por minuto del metrónomo")
