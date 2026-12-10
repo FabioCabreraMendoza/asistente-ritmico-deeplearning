@@ -738,7 +738,7 @@ semillas y hasta 48 grabaciones (una hora por corrida); después en **Colab con 
 
 Barridos: [`configs/E19_red_sola_partituras.yaml`](../configs/E19_red_sola_partituras.yaml) y
 [`configs/E20_red_sola_pianovam.yaml`](../configs/E20_red_sola_pianovam.yaml). Celdas listas en
-`notebooks/Experimentos_colab.ipynb`. Tabla: `python -m asistente.resumen E19_red_sola_partituras
+`notebooks/Asistente_ritmo.ipynb` (antes `Experimentos_colab.ipynb`). Tabla: `python -m asistente.resumen E19_red_sola_partituras
 --columnas red_vs_hibrido`.
 
 **Pregunta.** Si el estudiante viera los ms de la red en lugar de los de la regla, ¿mejoran sus avisos?

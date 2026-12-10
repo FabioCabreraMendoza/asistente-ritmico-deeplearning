@@ -9,7 +9,7 @@ trae). Las grabaciones no se suben al repositorio.
 | Entradas | Video (webcam cenital) por **V2N** y audio por la **CRNN**, más la partitura: el sistema completo | El **MIDI del teclado** por USB en lugar de video y audio, más la partitura: **simplificación** |
 | Red | La afinada de E27 (detectores reales) | Por defecto ninguna: la regla con el posprocesado de E22-E24, que en valid da mejores avisos con entradas limpias (0.802 contra 0.770 de la red de `configs/demo_midi.yaml`) |
 | Cuándo se ven los avisos | Al terminar: reporte, figura y clip con los avisos sobre el video | Mientras se toca, con 2 a 3 s de retraso |
-| Dónde corre | Colab con GPU (celdas al final del cuaderno) | La computadora con el teclado (la red corre en CPU) |
+| Dónde corre | Colab con GPU (parte 1.2 del cuaderno) | La computadora con el teclado (la red corre en CPU) |
 | Qué demuestra | Que el diseño completo funciona con un pianista real | Cómo lo vería el estudiante al practicar |
 
 ## Demo en vivo
@@ -49,7 +49,7 @@ red afinada 0.902 (E27, test). La demo grabada muestra ese sistema completo. Det
 
 ## Demo grabada
 
-Ver las celdas "Demo con grabación propia" del cuaderno de Colab: encuadre (las 4 esquinas del teclado), prueba de
+Ver la parte 1.2 del cuaderno de Colab (`notebooks/Asistente_ritmo.ipynb`): archivos de la toma, encuadre (las 4 esquinas del teclado), prueba de
 los detectores con 15 s y reporte de la toma final. La webcam va arriba, mirando hacia abajo, con todo el teclado
 horizontal, como en PianoVAM. Sin trípode, otra persona puede sostener la cámara (o el teléfono): cada cuadro se
 lleva solo al encuadre del segundo 5, donde se leyeron las esquinas (homografía con puntos ORB del teclado). Probado
