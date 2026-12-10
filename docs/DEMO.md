@@ -20,6 +20,9 @@ python scripts/demo_vivo.py --listar
 python scripts/demo_vivo.py --partitura <ruta>/anna-magdalena-04.mid --bpm 72
 ```
 
+En Windows, `scripts\demo_vivo.bat` hace lo mismo con doble clic: pide el nombre de la toma y espera a que
+empieces a grabar con el teléfono (`scripts\demo_vivo.bat toma1 --asio` para pasarle opciones).
+
 Python 3.10 a 3.12 (con 3.13 puede no haber `python-rtmidi` precompilado). Sin teclado, para probar:
 `--simular <un MIDI tocado> --rapido 3`. El retraso de la salida de audio que informa el sistema se descuenta solo;
 si aun así todas las notas salen "tarde" por una cantidad parecida (el reporte lo sugiere al final), subir
