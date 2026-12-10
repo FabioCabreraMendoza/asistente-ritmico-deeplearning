@@ -97,10 +97,10 @@ def estabilizar(entrada: Path, salida_v: Path, esquinas, t_ref: float = 5.0, fps
     esc = 960.0 / W  # los puntos se buscan en una copia de 960 px de ancho (más rápido)
     S = np.diag([esc, esc, 1.0])
     reducir = lambda f: cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), None, fx=esc, fy=esc)  # noqa: E731
-    cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(t_ref * fps)))
-    ok, ref = cap.read()
-    if not ok:
-        raise SystemExit(f"el video no llega al segundo {t_ref}")
+    for _ in range(int(round(t_ref * fps)) + 1):  # leído en orden: saltar con set() puede caer en otro cuadro
+        ok, ref = cap.read()
+        if not ok:
+            raise SystemExit(f"el video no llega al segundo {t_ref}")
     esq = np.array(esquinas, np.float32)
     centro = esq.mean(0)
     zona = (centro + 1.6 * (esq - centro)) * esc  # el teclado, el panel y un poco alrededor
