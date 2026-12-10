@@ -193,12 +193,15 @@ class DetectorVideo:
         self.paso = int(np.floor(0.5 * self.fps + 0.5))  # 0.5 s -> 13 cuadros, como su dataset de test
         self.lote = lote
 
-    def cuadros(self, video_path: str, esquinas, max_dur_s: float = 0.0) -> np.ndarray:
-        """(T, 144, 800) uint8, como los ve V2N. `esquinas`: [LT, RT, RB, LB] en píxeles del video."""
+    def cuadros(self, video_path: str, esquinas, max_dur_s: float = 0.0, margen: float | None = None) -> np.ndarray:
+        """(T, 144, 800) uint8, como los ve V2N. `esquinas`: [LT, RT, RB, LB] en píxeles del video. `margen`: píxeles
+        bajo las esquinas inferiores (por defecto los 100 de V2N, pensados para PianoVAM en 1080p, con un teclado de
+        ~1670 px de ancho; con otra cámara conviene escalarlo al ancho del teclado, ver `scripts/demo_propia.py`)."""
         import cv2
 
+        m = self.margen if margen is None else float(margen)
         lt, rt, rb, lb = (tuple(map(float, e)) for e in esquinas)
-        src = np.array([lt, rt, [rb[0], rb[1] + self.margen], [lb[0], lb[1] + self.margen]], np.float32)
+        src = np.array([lt, rt, [rb[0], rb[1] + m], [lb[0], lb[1] + m]], np.float32)
         dst = np.array([[0, 0], [self.ancho - 1, 0], [self.ancho - 1, self.alto - 1], [0, self.alto - 1]], np.float32)
         M = cv2.getPerspectiveTransform(src, dst)
         cap = cv2.VideoCapture(video_path)

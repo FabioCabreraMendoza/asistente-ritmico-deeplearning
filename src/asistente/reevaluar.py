@@ -14,7 +14,8 @@ Formato del YAML:
   modelos: [E19_red_sola_partituras/partituras_112, ...]   # carpetas dentro de --resultados (todas sus semillas)
            # o {carpeta: ..., cambios: {datos.n_test: 9}} para cambiar algo solo al evaluar ese modelo
   estrategias: {regla: {modo: regla}, umbral_75: {modo: umbral, umbral_ms: 75}, ...}
-               # estado: regla -> la regla sola, sin red (línea base sin aprendizaje)
+               # estado: regla -> la regla sola, sin red (línea base sin aprendizaje); con reubicar, emparejar o
+               #   agregadas, la regla con ese posprocesado (sin red)
                # opcional en cada una: reubicar: estricta | amplia (notas muy desviadas, E22)
                # y emparejar: perdedoras | conflictos (notas repetidas de la misma tecla, E23)
                # y agregadas: exigir_golpe | golpe_libre | emparejado (avisos "de más" con respaldo del audio, E24)
@@ -93,6 +94,9 @@ def reevaluar_carpeta(carpeta: str, estrategias: dict, cambios: dict | None = No
         if e.get("estado") == "regla":  # la regla sola (sin red), con avisos por nota
             pc = predictor_regla(cfg_p)
             fila[f"{nombre}_f1_macro"] = evaluar(pc, datos, cfg_p)["f1_macro"]
+            if any(k in e for k in ("reubicar", "emparejar", "agregadas")):  # + el posprocesado de E22-E24
+                reub, emp = e.get("reubicar", "no"), e.get("emparejar", "no")
+                pc = predictor_combinado(pc, cfg_p, "regla", 0.0, reub, emp, agr)
         else:
             pc = predictor_combinado(
                 pred, cfg, e["modo"], e.get("umbral_ms", 0.0), e.get("reubicar", "no"), e.get("emparejar", "no"), agr

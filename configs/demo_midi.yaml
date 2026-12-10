@@ -1,0 +1,29 @@
+experimento: demo_midi
+pregunta: >
+  Para la demo en vivo, las entradas de video y audio salen del MIDI del teclado (USB), no de V2N y la CRNN:
+  son casi perfectas, como el simulador del cuaderno original (`datos.detector: simple`). Las redes de E19 y E27
+  nunca vieron entradas así de limpias. ¿Una red entrenada con ellas (partituras reales, perfil mixto, igual que
+  E19) supera a la regla sola en valid? Es un modelo para la demo, no un resultado del proyecto: no reemplaza
+  a E25-E27 (detectores simulados calibrados y reales).
+hipotesis: >
+  Sí, y por más que con detectores calibrados: con entradas limpias la red solo tiene que decidir qué pasó con
+  cada nota y medir los ms, sin descontar errores de los detectores. Lo difícil sigue siendo lo mismo de E25:
+  desviaciones chicas (50-100 ms) en el perfil niño.
+base: base.yaml
+comunes:  # los de E19 (partituras, 112 tramos), con detector simple y sin desfase audio-video (el MIDI no lo tiene)
+  datos.fuente: partituras
+  datos.detector: simple
+  datos.n_valid: 16
+  datos.n_test: 21
+  datos.perfil_train: mixto
+  datos.perfil_eval: nino
+  evaluacion.min_pasos_aviso: 3
+  entrenamiento.epocas: 80
+  entrenamiento.paciencia: 25
+  modelo.oculto: 256
+  modelo.ancla_dev: partitura
+  aumentos.desfase_av_ms: 0
+semillas: [1, 2, 3]
+variantes:
+  regla: {modelo.tipo: regla, datos.n_train: 24}
+  midi_112: {datos.n_train: 112}
