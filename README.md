@@ -107,13 +107,13 @@ registro/           experimentos.csv: una fila por corrida (commit, configuraci�
   sostenible y uso de recursos, con sus mitigaciones.
 - [`docs/resultados/`](docs/resultados): la tabla de cada experimento.
 - [`docs/ejemplo_reporte.md`](docs/ejemplo_reporte.md): un reporte completo para el estudiante.
-- [`CLAUDE.md`](CLAUDE.md): contexto, decisiones de diseño y su justificación.
+- [`docs/MODELOS.md`](docs/MODELOS.md): por qué V2N y la CRNN, los modelos descartados y la estrategia de transfer learning.
 
 ## Rúbrica del curso: dónde está cada evidencia
 
 | Criterio | Evidencia |
 |---|---|
-| **Selecciona, adapta e implementa** arquitecturas profundas | Modelos del dominio piano elegidos y descartados con razones ([`CLAUDE.md`](CLAUDE.md), sección 6). V2N (CNN + BiLSTM) y la CRNN (CNN + biGRU) congelados, más nuestra GRU bidireccional ([`src/asistente/modelo.py`](src/asistente/modelo.py), [`docs/arquitectura.png`](docs/arquitectura.png)). |
+| **Selecciona, adapta e implementa** arquitecturas profundas | Modelos del dominio piano elegidos y descartados con razones ([`docs/MODELOS.md`](docs/MODELOS.md)). V2N (CNN + BiLSTM) y la CRNN (CNN + biGRU) congelados, más nuestra GRU bidireccional ([`src/asistente/modelo.py`](src/asistente/modelo.py), [`docs/arquitectura.png`](docs/arquitectura.png)). |
 | **Optimiza el rendimiento** | GRU causal contra bidireccional (E02), hiperparámetros (E03), pérdida (E04), datos (E15-E18), afinar contra desde cero (E27): de 0.489 (regla) a 0.902 de avisos en test ([`docs/EXPERIMENTOS.md`](docs/EXPERIMENTOS.md)). |
 | **Estándares éticos:** sesgos, equidad, recursos | Sesgo adulto → niño medido (E05: 0.714 → 0.544) y mitigado con datos mixtos (0.600); brecha por cámara (0.918 → 0.47); 1.08 M parámetros entrenados contra 48 M reutilizados ([`docs/ETICA_E_IMPACTO.md`](docs/ETICA_E_IMPACTO.md), secciones 1 y 4). |
 | **Impacto social, legal y ético** con mitigación | Video de menores y Ley 29733, licencias no comerciales, avisos falsos y bienestar, repertorio y cultura, ODS 4 y 10 ([`docs/ETICA_E_IMPACTO.md`](docs/ETICA_E_IMPACTO.md), secciones 2 a 4). |
