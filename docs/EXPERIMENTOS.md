@@ -18,8 +18,8 @@ python -m asistente.experimento --barrido configs/<experimento>.yaml
    entre semillas no es una mejora.
 4. **Se elige con valid, nunca con test.** El test solo se mira al cierre de un hito (`evaluacion.usar_test`).
 5. **Separación por grabación**, nunca por ventana.
-6. **Comparar siempre contra una línea base:** la regla sin aprendizaje (`modelo.tipo: regla`) y, según la
-   sección 12.4 de `CLAUDE.md`, la red con solo la partitura.
+6. **Comparar siempre contra una línea base:** la regla sin aprendizaje (`modelo.tipo: regla`) y
+   la red con solo la partitura.
 
 ## Métricas (qué mide cada una)
 
@@ -839,7 +839,7 @@ E20, PianoVAM + MAESTRO (evaluado en PianoVAM valid):
 4. **El F1 macro y los avisos eligen distinto.** Por F1 macro gana el ancla tocada (0.797 contra 0.783 con
    192: clasifica mejor "de más"), pero en avisos pierde por 0.05. El F1 macro cuenta celdas de 40 ms y el
    aviso cuenta notas, que es lo que lee el estudiante. Para elegir el modelo que se entrega conviene mirar
-   los avisos (sección 14 de `CLAUDE.md`).
+   los avisos.
 5. **Se confirma el diagnóstico previo:** la red de ancla tocada, obligada a ubicar sus propios ms, queda
    muy por debajo (0.605 y 0.620; 116-120 ms) aunque tenga 192 grabaciones.
 6. **Por qué la red sola gana en PianoVAM y no en partituras (hipótesis, no verificada):** en PianoVAM las
@@ -1235,7 +1235,7 @@ asistente.resumen E25_test --columnas test`.
 **Por qué ahora.** E21 a E24 eligieron, mirando valid, cómo se deciden los ms y los avisos (4 pasos con 2 a
 6 opciones cada uno). Al elegir entre varias opciones mirando el mismo conjunto, parte de la mejora puede ser
 suerte de ese conjunto: es como estudiar con las preguntas del examen de práctica. Test no se miró nunca, y
-es el examen de verdad. Según el protocolo (sección 12.3 de `CLAUDE.md`), se mira solo al cierre de un hito y
+es el examen de verdad. Según el protocolo, se mira solo al cierre de un hito y
 **no se vuelve a ajustar nada mirándolo**.
 
 **Qué se mide.** Las mismas redes guardadas de E19 (partituras, 112 tramos) y E20 (PianoVAM + MAESTRO, 96 y
@@ -1286,7 +1286,7 @@ F1 de avisos por nota en **test** (media ± desviación entre semillas):
    tres casos. La configuración final supera al híbrido en **las 9 combinaciones** de dominio y semilla:
    +0.036 a +0.040 en partituras y +0.10 a +0.12 en PianoVAM. También supera a la red sola en las 9.
 2. **La red aporta, y mucho:** la regla sola da 0.43-0.44 de avisos; cualquier versión con red pasa de 0.62.
-   Es el criterio de la sección 14 de `CLAUDE.md` ("si una red no supera a la regla, no aporta").
+   Es el criterio del proyecto ("si una red no supera a la regla, no aporta").
 3. **Partituras: test queda algo por debajo de valid** (final 0.662 contra 0.685), como se esperaba. La mejora
    frente al híbrido sí se mantiene (+0.038 en test, +0.036 en valid): lo ganado en E21-E24 no era ajuste a
    valid. El paso de E23 (notas repetidas) no cambia nada en test de partituras.
@@ -1403,7 +1403,7 @@ Nuevo: `entrenamiento.inicializar` (carpeta con los pesos de una red ya entrenad
 no cambia la huella de las corridas anteriores.
 
 **Qué se afina y qué no.** Se afina **nuestra red** (la GRU y sus cabezas) para que se acostumbre a las señales
-reales. **V2N y la CRNN siguen congelados** (feature extraction, sección 5 de `CLAUDE.md`). Afinar los detectores
+reales. **V2N y la CRNN siguen congelados** (feature extraction, `docs/MODELOS.md`). Afinar los detectores
 (la etapa 2) no se justifica: ya rinden lo publicado sobre PianoVAM (0.918 y 0.969) y V2N se entrenó con el train de
 PianoVAM, así que no hay etiquetas nuevas que aprender.
 

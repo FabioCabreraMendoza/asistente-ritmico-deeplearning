@@ -150,7 +150,7 @@ def variantes_de_barrido(barrido: dict) -> dict:
 
 
 def _entorno(dispositivo: str) -> dict:
-    """Versión de torch y nombre de la GPU (reproducibilidad, CLAUDE.md 12.3)."""
+    """Versión de torch y nombre de la GPU (reproducibilidad)."""
     import torch
 
     gpu = torch.cuda.get_device_name(0) if dispositivo.startswith("cuda") and torch.cuda.is_available() else ""
